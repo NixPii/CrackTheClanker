@@ -72,8 +72,9 @@ or `%APPDATA%\whip` (Windows):
 
 ## Install
 
-`make packages` builds all of these into `dist/`; it needs `nfpm` and `xbps`. `VERSION` is the
-version number. To skip the packages, install [from source](#from-source).
+Download the file for your system from the
+[latest release](https://github.com/NixPii/CrackTheClanker/releases/latest). `VERSION` is the
+version number.
 
 | Distribution | Install |
 | --- | --- |
@@ -103,7 +104,8 @@ in Python, so this only checks and installs it. It needs Python 3.9+ and PyGObje
 - **Wayland:** GTK 4, gtk4-layer-shell and pycairo (GNOME: PyQt6 instead)
 - **X11:** PyQt6 or PySide6, and xdotool
 
-`make dist` creates a source archive.
+`make packages` builds every package above into `dist/` (it needs `nfpm` and `xbps`), and
+`make dist` only a source archive.
 
 ### Notes
 
