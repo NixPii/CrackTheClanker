@@ -1,0 +1,21 @@
+# Built by build.sh, once per distribution family.
+name: cracktheclanker
+arch: all
+platform: linux
+version: ${VERSION}
+release: "1"
+section: utils
+maintainer: nixpii <nixpii@localhost>
+description: |
+  Crack a whip at your terminal.
+  A whip follows your mouse. Crack it and the focused terminal gets Ctrl+C
+  and some encouragement.
+license: MIT
+contents:
+  - {src: ./build/root/usr/lib/whip, dst: /usr/lib/whip, type: tree}
+  - {src: ./build/root/usr/bin/whip, dst: /usr/bin/whip, file_info: {mode: 0755}}
+  - {src: whip, dst: /usr/bin/cracktheclanker, type: symlink}
+  - {src: ./packaging/whip.desktop, dst: /usr/share/applications/whip.desktop, file_info: {mode: 0644}}
+  - {src: ./packaging/whip.svg, dst: /usr/share/icons/hicolor/scalable/apps/whip.svg, file_info: {mode: 0644}}
+  - {src: ./README.md, dst: /usr/share/doc/cracktheclanker/README.md, file_info: {mode: 0644}}
+  - {src: ./LICENSE, dst: /usr/share/licenses/cracktheclanker/LICENSE, file_info: {mode: 0644}}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<!-- maintainer-needed -->
+	<use>
+		<flag name="X">Support X11, and GNOME on Wayland, through PyQt6</flag>
+		<flag name="wayland">Support Wayland compositors with layer-shell, such as Sway, Hyprland, niri and KDE</flag>
+	</use>
+</pkgmetadata>

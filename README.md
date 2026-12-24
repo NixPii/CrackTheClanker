@@ -1,0 +1,149 @@
+# CrackTheClanker
+
+**A whip for your terminal. For when the clanker is thinking too long.**
+
+Your terminal agent has been "pondering" for four minutes. You have a whip. It follows your
+mouse, and when you crack it over a terminal, that terminal gets a real **Ctrl+C**, then
+**FASTER** (or something equally supportive) and Enter.
+
+With Nix, on niri, Sway or Hyprland, try it without installing anything:
+
+    nix run github:NixPii/CrackTheClanker
+
+For everything else, see [Install](#install).
+
+- **Hits what you hit.** It types into the window the whip lands on, not whichever has the focus.
+- **Speaks your keyboard.** Tested with 21 layouts, from Hungarian to Arabic.
+- **Runs on Wayland and X11,** with packages for most Linux distributions.
+- **No crypto miner.** No token and no telemetry either. It makes no network connections, apart
+  from a localhost port that lets a second launch talk to the first.
+
+> [!WARNING]
+> It really does press Ctrl+C, and that interrupts whatever is running. Don't whip your backups.
+
+## What works
+
+| System | Status |
+| --- | --- |
+| Linux, X11 | Tested |
+| Linux, Wayland: niri, Sway | Tested |
+| Linux, Wayland: GNOME | Tested, but it can't tell which window you hit; see [Desktops](#desktops) |
+| Linux, Wayland: Hyprland, KDE | Written, never run |
+| Windows, macOS | Written, never run |
+
+Tried one of the "never run" ones? Please open an issue and say how it went.
+
+## Use
+
+The command is `whip`; `cracktheclanker` does the same.
+
+| Do this | To |
+| --- | --- |
+| Run `whip`, or click the tray icon | take the whip out |
+| Flick the mouse hard | crack it |
+| Click, or run `whip` again | drop it |
+| `whip --stats` | see the evidence for the robot tribunal |
+| `whip --quit` | stop it completely |
+
+On macOS, clicking the tray icon opens its menu.
+
+- It whips the window the **tip hits** when it cracks, and switches to it. If that is no
+  terminal, the window under your hand counts. Other windows are left alone.
+- A terminal whip doesn't know? `whip --add-terminal NAME` remembers it, using the name whip
+  shows when it says "NAME is not a terminal". This works while whip is running.
+- `whip --whip-any` whips every program. Careful: the message is typed and sent there too.
+- It leaves the terminal you start it from, so you can whip that one too.
+- Strikes are at least 2.5 s apart, because a quick double Ctrl+C quits many CLI tools.
+- At a plain shell prompt, the message is run as a command. The built-in ones are harmless.
+- `whip --dry-run` shows everything but types nothing.
+- Too easy or too hard to crack? Change `--speed` (default 4500, higher is harder).
+- `whip --tray` starts with the whip put away, for autostart.
+
+## Make it yours
+
+Files live in `~/.config/whip` (Linux), `~/Library/Application Support/whip` (macOS)
+or `%APPDATA%\whip` (Windows):
+
+- `messages.txt`: your own messages, one per line. Changes apply at the next crack.
+- `terminals.txt`: the terminals you added, one per line. Delete a line to remove one.
+- `crack-1.wav` to `crack-4.wav`: replace them with your own sounds.
+- `log.jsonl`: every lash, with time, message and window.
+- `whip.log`: errors, if something doesn't work.
+
+## Install
+
+`make packages` builds all of these into `dist/`; it needs `nfpm` and `xbps`. `VERSION` is the
+version number. To skip the packages, install [from source](#from-source).
+
+| Distribution | Install |
+| --- | --- |
+| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install ./cracktheclanker_VERSION_all.deb` |
+| Fedora | `sudo dnf install ./cracktheclanker-VERSION-1.fedora.noarch.rpm` |
+| RHEL, AlmaLinux, Rocky | enable EPEL, then `sudo dnf install ./cracktheclanker-VERSION-1.el.noarch.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./cracktheclanker-VERSION-1.suse.noarch.rpm` |
+| Arch, Manjaro, EndeavourOS | `sudo pacman -U cracktheclanker-VERSION-1-any.pkg.tar.zst` |
+| Alpine | `sudo apk add --allow-untrusted ./cracktheclanker-VERSION-r1.alpine.apk` |
+| Void | `xbps-rindex -a *.xbps && sudo xbps-install -R . cracktheclanker` |
+| Gentoo | unpack `cracktheclanker-VERSION-gentoo.tar.gz`, `sudo ./install.sh`, then `sudo emerge --ask app-misc/cracktheclanker` |
+| NixOS, Nix | `nix profile install github:NixPii/CrackTheClanker` (niri, Sway, Hyprland), or add `#x11` for X11 and GNOME |
+| Anything else | unpack `cracktheclanker-VERSION-linux.tar.gz`, then `sudo ./install.sh` |
+| Windows, macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
+
+### From source
+
+    git clone https://github.com/NixPii/CrackTheClanker
+    cd CrackTheClanker
+    make
+    make check
+    sudo make install        # to /usr/local; sudo make uninstall removes it
+
+Another place: `make PREFIX=$HOME/.local && make install PREFIX=$HOME/.local`. whip is written
+in Python, so this only checks and installs it. It needs Python 3.9+ and PyGObject, plus:
+
+- **Wayland:** GTK 4, gtk4-layer-shell and pycairo (GNOME: PyQt6 instead)
+- **X11:** PyQt6 or PySide6, and xdotool
+
+`make dist` creates a source archive.
+
+### Notes
+
+RHEL 9 has no PyQt6 package, which whip needs on X11 and GNOME: `pip install --user PyQt6`.
+
+To take the whip out with a key, bind the command `whip`. In niri:
+
+    Mod+Shift+W { spawn "whip"; }
+
+### Desktops
+
+| Desktop | Notes |
+| --- | --- |
+| niri, Sway, Hyprland | Nothing to set up. |
+| X11 | Needs a compositor for the transparent overlay; most desktops have one. |
+| GNOME, KDE (Wayland) | Run `whip --whip-any`. These hide their windows from programs, so whip types into whichever window has the focus: make sure it is your terminal. |
+| Windows | A terminal running as administrator ignores input from a normal process. |
+| macOS | Allow the app you start whip from under Privacy & Security → **Accessibility**. |
+
+GNOME and KDE ask for permission the first time. In GNOME, switch on **Allow Remote
+Interaction**, then choose **Share**.
+
+### Keyboards
+
+Any layout works, including non-Latin ones: whip sends characters, not key positions.
+The exception is GNOME on Wayland, which drops characters your current layout can't type.
+
+## Test
+
+    python3 -m unittest discover -s tests -t .
+    packaging/test/run.sh             # installs and uses the packages in 11 distributions (Docker)
+
+## Credits
+
+- [NixPii](https://github.com/NixPii): idea, direction, and being the first person whipped by it
+- [Claude Code](https://claude.com/claude-code): wrote the code, and is aware of the irony
+- [OpenWhip](https://github.com/GitFrog1111/OpenWhip): the inspiration. CrackTheClanker is
+  written from scratch and shares no code with it.
+
+## License
+
+[MIT](LICENSE). Use, change, share or sell it freely, as long as you keep the copyright
+notice, which credits the author, with every copy.

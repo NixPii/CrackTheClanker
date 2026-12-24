@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cracktheclanker"
+version = "0.7.0"
+description = "Crack a whip at your terminal: Ctrl+C, then FASTER"
+requires-python = ">=3.9"
+authors = [{ name = "nixpii" }]
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+# Wayland uses the system's GTK instead of Qt; see README.
+dependencies = ["PySide6>=6.5; sys_platform != 'linux'"]
+
+[project.optional-dependencies]
+x11 = ["PySide6>=6.5"]
+
+[project.scripts]
+whip = "whip.__main__:main"
+cracktheclanker = "whip.__main__:main"
+
+[tool.setuptools]
+packages = ["whip"]

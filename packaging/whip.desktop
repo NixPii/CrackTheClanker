@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=CrackTheClanker
+Comment=Crack a whip at your terminal
+Exec=whip
+Icon=whip
+Terminal=false
+Categories=Utility;Amusement;
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit
+Exec=whip --quit

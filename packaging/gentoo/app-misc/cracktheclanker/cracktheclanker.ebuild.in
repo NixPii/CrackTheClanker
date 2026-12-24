@@ -1,0 +1,52 @@
+# Copyright 2026 nixpii
+# Distributed under the terms of the MIT License
+
+EAPI=8
+
+PYTHON_COMPAT=( python3_{12..14} )
+
+inherit python-single-r1 xdg
+
+DESCRIPTION="Crack a whip at your terminal: it gets Ctrl+C and some encouragement"
+SRC_URI="${P}.tar.gz"
+
+LICENSE="MIT"
+SLOT="0"
+KEYWORDS="~amd64 ~arm64"
+IUSE="+X +wayland"
+REQUIRED_USE="${PYTHON_REQUIRED_USE} || ( X wayland )"
+RESTRICT="fetch"
+
+RDEPEND="
+	${PYTHON_DEPS}
+	$(python_gen_cond_dep '
+		dev-python/pygobject:3[${PYTHON_USEDEP}]
+		X? ( dev-python/pyqt6[gui,widgets,${PYTHON_USEDEP}] )
+		wayland? ( dev-python/pycairo[${PYTHON_USEDEP}] )
+	')
+	X? ( x11-misc/xdotool )
+	wayland? (
+		gui-libs/gtk:4[introspection,wayland]
+		gui-libs/gtk4-layer-shell[introspection]
+	)
+"
+BDEPEND="${PYTHON_DEPS}"
+
+pkg_nofetch() {
+	einfo "Copy ${P}.tar.gz into your DISTDIR (usually /var/cache/distfiles)."
+	einfo "\"make dist\" in the whip source folder creates it."
+}
+
+src_compile() {
+	emake PREFIX="${EPREFIX}/usr" PYTHON="${PYTHON}"
+}
+
+src_test() {
+	QT_QPA_PLATFORM=offscreen emake check PYTHON="${PYTHON}"
+}
+
+src_install() {
+	emake install DESTDIR="${D}" PREFIX="${EPREFIX}/usr" PYTHON="${PYTHON}"
+	python_optimize "${ED}/usr/lib/whip"
+	einstalldocs
+}
