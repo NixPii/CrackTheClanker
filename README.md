@@ -140,9 +140,9 @@ The exception is GNOME on Wayland, which drops characters your current layout ca
 
 ## Credits
 
-- [NixPii](https://github.com/NixPii): idea, direction, and being the first person whipped by it
-- [Claude Code](https://claude.com/claude-code): wrote the code, and is aware of the irony
-- [OpenWhip](https://github.com/GitFrog1111/OpenWhip): the inspiration. CrackTheClanker is
+- **Author:** [NixPii](https://github.com/NixPii). Idea, direction, and being the first person whipped by it
+- **Co-author:** [Claude Code](https://claude.com/claude-code). Wrote the code, and is aware of the irony
+- **Inspiration:** [OpenWhip](https://github.com/GitFrog1111/OpenWhip). CrackTheClanker is
   written from scratch and shares no code with it.
 
 ## License
