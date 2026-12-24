@@ -1,9 +1,9 @@
-# For Forgejo, which reads this folder instead of .github. It has no Windows or macOS
-# machines, and releases are published from GitHub, so this only tests on Linux.
+# For Forgejo, which reads this folder instead of .github. It has no Mac to test on,
+# and releases are published from GitHub.
 name: test
 on: [push, pull_request, workflow_dispatch]
 jobs:
-  test:
+  linux:
     runs-on: docker
     container:
       image: python:3.13-bookworm
@@ -23,3 +23,22 @@ jobs:
       - run: python -m pip install -q ".[x11]"
       - run: make && make check
       - run: whip --stats && cracktheclanker --help
+  windows:
+    runs-on: windows-latest
+    # Steps run in PowerShell, which only notices a failed program if told to look.
+    steps:
+      - name: Check out
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$env:SERVER/$env:REPOSITORY.git" "$env:REF"; if ($LASTEXITCODE) { exit 1 }
+          git checkout -q FETCH_HEAD; if ($LASTEXITCODE) { exit 1 }
+          git log -1 --oneline
+        env:
+          SERVER: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+      # The machine is kept between runs, so install into a fresh environment.
+      - run: python -m venv --clear .venv; if ($LASTEXITCODE) { exit 1 }
+      - run: .venv\Scripts\python -m pip install -q .; if ($LASTEXITCODE) { exit 1 }
+      - run: .venv\Scripts\python -m unittest discover -s tests -t . -v; if ($LASTEXITCODE) { exit 1 }
+      - run: .venv\Scripts\whip --stats; if ($LASTEXITCODE) { exit 1 }
