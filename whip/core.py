@@ -164,8 +164,9 @@ class Whip:
         out = []
         if self.since_crack < FLASH_TIME:
             out.append(("CRACK!", x, y - 60, 30 + 10 * self.power, (*GOLD, 1.0)))
-        if self.notice and self.since_crack < NOTICE_TIME:
-            fade = min(1.0, (NOTICE_TIME - self.since_crack) * 3)
+        shown = max(NOTICE_TIME, len(self.notice) * 0.05)  # time to read a long one
+        if self.notice and self.since_crack < shown:
+            fade = min(1.0, (shown - self.since_crack) * 3)
             out.append((self.notice, x, y + 60, 18, (1.0, 1.0, 1.0, fade)))
         return out
 

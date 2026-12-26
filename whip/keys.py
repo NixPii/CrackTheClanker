@@ -36,8 +36,15 @@ class Backend:
 
 
 class MacOS(Backend):
-    def send(self, text):
-        run(sys.executable, os.path.join(os.path.dirname(__file__), "mac_type.py"), text, str(PAUSE))
+    def prepare(self):
+        from . import mac
+
+        mac.ask_permission()
+
+    def send(self, text, stop="ctrl+c"):
+        from . import mac_type
+
+        mac_type.send(text, stop, PAUSE)
 
 
 class Windows(Backend):

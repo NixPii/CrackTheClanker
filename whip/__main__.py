@@ -24,7 +24,7 @@ class App:
         self.sounds = [] if args.quiet else sound.load(store.folder())
         self.busy = threading.Lock()
         self.out = False
-        self.target = self.last_message = None
+        self.last_message = None
         self.ui = None
 
     def started(self):
@@ -39,11 +39,6 @@ class App:
             return
         self.whip.put_away()
         if not self.out:
-            if sys.platform == "darwin":  # showing the overlay may take the focus; see ui_qt
-                try:
-                    self.target = self.desk.focused()
-                except Exception:
-                    self.target = None
             self.out = True
             self.ui.show()
 
@@ -224,6 +219,8 @@ def main():
         return
     control.setblocking(False)
     if detaching:
+        if sys.platform == "darwin":
+            control.close()  # the new process opens its own
         detach.detach()
 
     try:
