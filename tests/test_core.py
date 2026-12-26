@@ -210,6 +210,52 @@ class MacTest(unittest.TestCase):
 
         self.assertIn(mac_type.key_for("c"), (8, None))
 
+    def test_window_list(self):
+        found = windows.desktop().windows()
+        self.assertTrue(all(len(w.id) == 2 and w.width >= 0 for w in found))
+        from whip import mac
+
+        self.assertGreater(mac.front_pid(), -2)
+
+    def test_unknown_stop_key(self):
+        with self.assertRaises(ValueError):
+            keys.MacOS().send("text", "f13")
+
+
+class MacWindowsTest(unittest.TestCase):
+    """The logic only, so it can run anywhere."""
+
+    def desk(self, front, focused):
+        from types import SimpleNamespace
+
+        def window(pid, number, x, layer=0, **more):
+            return {"kCGWindowOwnerPID": pid, "kCGWindowNumber": number, "kCGWindowOwnerName": f"P{pid}", **more,
+                    "kCGWindowLayer": layer, "kCGWindowBounds": {"X": x, "Y": 0, "Width": 100, "Height": 100}}
+
+        desk = windows.MacOS.__new__(windows.MacOS)
+        self.raised = []
+        desk.mac = SimpleNamespace(
+            window_list=lambda: [window(1, 9, 0, 24), window(os.getpid(), 8, 0), window(1, 7, 0, kCGWindowAlpha=0),
+                                 window(1, 10, 0), window(1, 11, 200), window(2, 12, 0)],
+            bundle_id=lambda pid: "com.apple.Terminal" if pid == 1 else "", front_pid=lambda: front,
+            focused_frame=lambda pid: focused, check_permission=lambda: None,
+            raise_window=lambda pid, matches: self.raised.append((pid, matches([200.4, 0, 100, 100]), matches(None))))
+        return desk
+
+    def test_only_real_windows(self):
+        found = self.desk(1, None).windows()
+        self.assertEqual([w.id for w in found], [(1, 10), (1, 11), (2, 12)])
+        self.assertEqual([w.name for w in found], ["P1 com.apple.Terminal", "P1 com.apple.Terminal", "P2"])
+        self.assertTrue(keys.is_terminal(found[0].name))
+
+    def test_tells_windows_of_one_program_apart(self):
+        self.assertEqual(self.desk(1, [200, 0, 100, 100]).focused().id, (1, 11))
+        self.assertEqual(self.desk(2, [0, 0, 100, 100]).focused().id, (2, 12))
+        self.assertIsNone(self.desk(1, None).focused())
+        desk = self.desk(1, None)
+        desk.focus(desk.windows()[1])
+        self.assertEqual(self.raised, [(1, True, False)])
+
 
 @unittest.skipUnless(sys.platform == "win32", "Windows only")
 class WindowsTest(unittest.TestCase):

@@ -288,39 +288,37 @@ class Windows:
 
 
 class MacOS:
-    LIST = """ObjC.import('CoreGraphics'); ObjC.import('AppKit');
-function run() {
-  const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(17, 0)));
-  const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-  return JSON.stringify({front: front, windows: all.filter(w => w.kCGWindowLayer === 0).map(w => ({
-    pid: w.kCGWindowOwnerPID, name: w.kCGWindowOwnerName, r: w.kCGWindowBounds}))});
-}"""
-    RAISE = """function run(argv) {
-  const [pid, x, y] = argv.map(Number);
-  const app = Application('System Events').processes.whose({unixId: pid})[0];
-  app.frontmost = true;
-  for (const w of app.windows()) {
-    const p = w.position();
-    if (Math.abs(p[0] - x) < 2 && Math.abs(p[1] - y) < 2) { w.actions['AXRaise'].perform(); break; }
-  }
-}"""
+    """Windows are identified by (process, window number)."""
 
-    def _list(self):
-        data = ask("osascript", "-l", "JavaScript", "-e", self.LIST)
-        return data["front"], [
-            Window(w["pid"], w["name"], w["r"]["X"], w["r"]["Y"], w["r"]["Width"], w["r"]["Height"])
-            for w in data["windows"] if w["pid"] != os.getpid()]
+    def __init__(self):
+        from . import mac
+
+        self.mac = mac
 
     def windows(self):
-        return self._list()[1]
+        found = []
+        for w in self.mac.window_list():
+            pid, box = w["kCGWindowOwnerPID"], w["kCGWindowBounds"]
+            # From normal windows (0) up to, but not including, the Dock (20) and the menu bar
+            if 0 <= w["kCGWindowLayer"] < 20 and w.get("kCGWindowAlpha", 1) > 0 and pid != os.getpid():
+                # The bundle id too, because macOS translates the names of its own programs.
+                name = f"{w.get('kCGWindowOwnerName', '')} {self.mac.bundle_id(pid)}".strip()
+                found.append(Window((pid, w["kCGWindowNumber"]), name, box["X"], box["Y"], box["Width"], box["Height"]))
+        return found
+
+    @staticmethod
+    def _is_at(window, frame):
+        spot = (window.x, window.y, window.width, window.height)
+        return bool(frame) and all(abs(a - b) < 2 for a, b in zip(spot, frame))
 
     def focused(self):
-        front, windows = self._list()
-        return next((w for w in windows if w.id == front), None)
+        pid = self.mac.front_pid()
+        frame = self.mac.focused_frame(pid)
+        return next((w for w in self.windows() if w.id[0] == pid and self._is_at(w, frame)), None)
 
     def focus(self, window):
-        run("osascript", "-l", "JavaScript", "-e", self.RAISE,
-            str(window.id), str(int(window.x)), str(int(window.y)))
+        self.mac.check_permission()
+        self.mac.raise_window(window.id[0], lambda frame: self._is_at(window, frame))
 
 
 def desktop():
@@ -340,7 +338,7 @@ def desktop():
 def switch_to(desk, window):
     """Focus a window and make sure it worked: typing into the wrong one is the worst outcome."""
     now = desk.focused()
-    if now and now.id == window.id and sys.platform != "darwin":
+    if now and now.id == window.id:
         return
     desk.focus(window)
     for _ in range(20):

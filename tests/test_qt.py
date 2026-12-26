@@ -34,6 +34,21 @@ class QtTest(unittest.TestCase):
         self.assertFalse(app.out)
         self.assertEqual(overlay.windows, [])
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_main_thread_calls(self):
+        import threading
+        import time
+
+        from whip import mac, mac_type
+
+        qt = ui_qt.QApplication.instance() or ui_qt.QApplication([])
+        found = []
+        threading.Thread(target=lambda: found.append(mac.on_main_thread(lambda: mac_type.key_for("c"))), daemon=True).start()
+        end = time.monotonic() + 5
+        while not found and time.monotonic() < end:
+            qt.processEvents()
+        self.assertIn(found, ([8], [None]))
+
 
 if __name__ == "__main__":
     unittest.main()

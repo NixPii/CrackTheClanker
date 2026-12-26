@@ -1,5 +1,6 @@
 """Windows, macOS, X11 and XWayland overlay: one focus-less Qt window per screen."""
 
+import os
 import signal
 import sys
 
@@ -13,6 +14,9 @@ except ImportError:  # the same API, and packaged by more distributions
     from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from . import core
+
+if sys.platform == "darwin":
+    from . import mac
 
 
 def draw_lines(painter, lines):
@@ -71,17 +75,11 @@ class Overlay:
     def show(self):
         self.windows = [Window(self.app, screen) for screen in self.qt.screens()]
         for window in self.windows:
+            if sys.platform == "darwin":
+                mac.float_above_all(int(window.winId()))
             window.show()
         self.clock.start()
         self.timer.start(8)
-        if self.app.target:
-            QTimer.singleShot(150, self._give_focus_back)
-
-    def _give_focus_back(self):
-        try:
-            self.app.desk.focus(self.app.target)
-        except Exception as error:
-            print(f"whip: {error}", file=sys.stderr)
 
     def hide(self):
         self.timer.stop()
@@ -110,6 +108,8 @@ class Overlay:
 
 
 def run(app):
+    if sys.platform == "darwin":  # or Qt takes the focus and a place in the Dock
+        os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
     qt = QApplication(sys.argv[:1])
     qt.setApplicationName("whip")
     qt.setQuitOnLastWindowClosed(False)
@@ -138,6 +138,9 @@ def run(app):
     heartbeat.timeout.connect(lambda: None)
     heartbeat.start(500)
 
+    if sys.platform == "darwin":
+        mac.hide_from_dock()
+        QTimer.singleShot(0, lambda: mac.on_reopen(app.toggle))  # once Qt's own handler is there
     app.started()
     qt.exec()
     overlay.hide()
