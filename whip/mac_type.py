@@ -56,7 +56,7 @@ def send(text, stop, pause):
     mac.check_permission()
     for i, name in enumerate(stops):
         if i:
-            time.sleep(0.15)
+            time.sleep(1.0)  # two quick presses of Escape make Claude Desktop rewind the conversation
         if name == "ctrl+c":
             key = mac.on_main_thread(lambda: key_for("c"))
             tap(8 if key is None else key, CONTROL_FLAG, hold=0.03)
