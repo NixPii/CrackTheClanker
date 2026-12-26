@@ -29,7 +29,8 @@ For everything else, see [Install](#install).
 | Linux, Wayland: niri, Sway | Tested |
 | Linux, Wayland: GNOME | Tested, but it can't tell which window you hit; see [Desktops](#desktops) |
 | Linux, Wayland: Hyprland, KDE | Written, never run |
-| Windows, macOS | Written, never run |
+| Windows | Tested on Windows Server 2025, with the terminals [below](#windows) |
+| macOS | Written, never run |
 
 Tried one of the "never run" ones? Please open an issue and say how it went.
 
@@ -54,6 +55,8 @@ On macOS, clicking the tray icon opens its menu.
 - `whip --whip-any` whips every program. Careful: the message is typed and sent there too.
 - It leaves the terminal you start it from, so you can whip that one too.
 - Strikes are at least 2.5 s apart, because a quick double Ctrl+C quits many CLI tools.
+- Some agents quit on Ctrl+C instead of just stopping, by their own documentation or code: OpenCode,
+  Crush and Factory Droid, and Gemini CLI when it is idle. The message then lands in your shell.
 - At a plain shell prompt, the message is run as a command. The built-in ones are harmless.
 - `whip --dry-run` shows everything but types nothing.
 - Too easy or too hard to crack? Change `--speed` (default 4500, higher is harder).
@@ -88,7 +91,8 @@ version number.
 | Gentoo | unpack `cracktheclanker-VERSION-gentoo.tar.gz`, `sudo ./install.sh`, then `sudo emerge --ask app-misc/cracktheclanker` |
 | NixOS, Nix | `nix profile install github:NixPii/CrackTheClanker` (niri, Sway, Hyprland), or add `#x11` for X11 and GNOME |
 | Anything else | unpack `cracktheclanker-VERSION-linux.tar.gz`, then `sudo ./install.sh` |
-| Windows, macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
+| Windows | unpack `cracktheclanker-VERSION-windows-x64.zip` and double-click `CrackTheClanker.exe`; nothing else to install |
+| macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
 
 ### From source
 
@@ -128,6 +132,22 @@ To take the whip out with a key, bind the command `whip`. In niri:
 GNOME and KDE ask for permission the first time. In GNOME, switch on **Allow Remote
 Interaction**, then choose **Share**.
 
+### Windows
+
+`CrackTheClanker.exe` is for double-clicking, `whip.exe` for the command line. Keep the folder
+together. Windows may warn about an unknown publisher, because the programs aren't signed:
+choose **More info**, then **Run anyway**.
+
+Tested by really whipping them: Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty,
+Git Bash (mintty), ConEmu, Rio and Hyper. Tabby works, too, but sometimes loses the message.
+Other known terminals should work, too. The terminals inside VS Code and other editors are left
+alone, as whip can't see whether the terminal or your code has the focus.
+
+To build it yourself, with Python 3.13:
+
+    python -m pip install pyinstaller .
+    python packaging/windows/build.py
+
 ### Keyboards
 
 Any layout works, including non-Latin ones: whip sends characters, not key positions.
@@ -136,6 +156,7 @@ The exception is GNOME on Wayland, which drops characters your current layout ca
 ## Test
 
     python3 -m unittest discover -s tests -t .
+    python packaging/test/windows.py path\to\whip.exe    # on Windows: whips real windows
     packaging/test/run.sh             # installs and uses the packages in 11 distributions (Docker)
 
 ## Credits
