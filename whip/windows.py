@@ -227,6 +227,7 @@ class Windows:
         self.user32.GetWindowRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
         self.user32.SetForegroundWindow.argtypes = [hwnd]
         self.user32.IsWindowVisible.argtypes = self.user32.IsIconic.argtypes = [hwnd]
+        self.user32.GetWindowLongW.argtypes = [hwnd, ctypes.c_int]
         self.user32.AttachThreadInput.argtypes = [dword, dword, wintypes.BOOL]
         self.callback = ctypes.WINFUNCTYPE(wintypes.BOOL, hwnd, wintypes.LPARAM)
         self.user32.EnumWindows.argtypes = [self.callback, wintypes.LPARAM]
@@ -258,8 +259,9 @@ class Windows:
         def each(hwnd, _):  # called topmost first
             cloaked, rect = self.w.DWORD(), self.w.RECT()
             self.dwmapi.DwmGetWindowAttribute(hwnd, 14, self.c.byref(cloaked), 4)
+            click_through = self.user32.GetWindowLongW(hwnd, -20) & 0x20  # such as a graphics driver's overlay
             if (self.user32.IsWindowVisible(hwnd) and not self.user32.IsIconic(hwnd) and not cloaked.value
-                    and self._pid(hwnd) != os.getpid()
+                    and not click_through and self._pid(hwnd) != os.getpid()
                     and self.user32.GetWindowRect(hwnd, self.c.byref(rect)) and rect.right > rect.left):
                 found.append(Window(hwnd, self._name(hwnd), rect.left, rect.top,
                                     rect.right - rect.left, rect.bottom - rect.top))
@@ -273,7 +275,9 @@ class Windows:
         return Window(hwnd, self._name(hwnd)) if hwnd else None
 
     def focus(self, window):
-        # Windows only lets the thread that has the input focus give it away.
+        # Windows only lets some programs do this: the one that made the last input event, so
+        # make an empty one, and the thread that has the input focus.
+        self.user32.mouse_event(1, 0, 0, 0, 0)
         mine = self.kernel32.GetCurrentThreadId()
         front = self.user32.GetWindowThreadProcessId(self.user32.GetForegroundWindow(), None)
         self.user32.AttachThreadInput(mine, front, True)

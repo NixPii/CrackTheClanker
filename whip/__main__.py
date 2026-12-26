@@ -76,9 +76,12 @@ class App:
 
     def frame(self, x, y, elapsed, floor):
         if self.whip.update(x, y, elapsed):
-            if self.sounds:
-                sound.play(random.choice(self.sounds))
             threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y)), daemon=True).start()
+            if self.sounds:
+                try:
+                    sound.play(random.choice(self.sounds))
+                except (OSError, RuntimeError) as error:  # such as no sound card
+                    print(f"whip: {error}", file=sys.stderr)
         if self.whip.fallen(floor):
             self._hide()
 

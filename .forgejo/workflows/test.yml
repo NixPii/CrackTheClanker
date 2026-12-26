@@ -25,6 +25,7 @@ jobs:
       - run: whip --stats && cracktheclanker --help
   windows:
     runs-on: windows-latest
+    if: github.event_name != 'pull_request'  # this machine is kept, so no code from strangers
     # Steps run in PowerShell, which only notices a failed program if told to look.
     steps:
       - name: Check out

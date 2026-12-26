@@ -11,6 +11,10 @@ _ready = None
 
 
 def in_terminal():
+    if sys.platform == "win32":
+        # Git Bash connects programs through pipes, so isatty() can't tell. Only
+        # CrackTheClanker.exe, which never has a terminal, has no stderr at all.
+        return sys.stderr is not None
     return any(stream and stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr))
 
 

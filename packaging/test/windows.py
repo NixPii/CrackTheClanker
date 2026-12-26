@@ -23,7 +23,7 @@ user32 = ctypes.windll.user32
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 desk = windows.Windows()
 work = Path(tempfile.mkdtemp())
-env = {**os.environ, "WHIP_HOME": str(work / "home"), "PYTHONUTF8": "1", "MSYS": "enable_pcon"}
+env = {**os.environ, "WHIP_HOME": str(work / "home"), "PYTHONUTF8": "1"}
 
 
 def read(log):

@@ -78,6 +78,7 @@ class Windows(Backend):
         self._key(vk, scan, flags | 2)  # KEYEVENTF_KEYUP
 
     def send(self, text):
+        front = self.user32.GetForegroundWindow()
         # Some terminals (ConEmu, Tabby) miss keys that are pressed for no time at all.
         self._key(0x11)  # Ctrl down
         time.sleep(0.03)
@@ -85,6 +86,8 @@ class Windows(Backend):
         time.sleep(0.03)
         self._key(0x11, flags=2)
         time.sleep(PAUSE)
+        if self.user32.GetForegroundWindow() != front:
+            raise OSError("another window came to the front, so the message was not typed")
         raw = text.encode("utf-16-le")
         for i in range(0, len(raw), 2):  # KEYEVENTF_UNICODE: independent of the layout
             self._tap(scan=int.from_bytes(raw[i:i + 2], "little"), flags=4)
