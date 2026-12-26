@@ -90,7 +90,8 @@ def test(whip, name, command):
         desk.focus(neighbour)
         time.sleep(0.5)
         started = time.monotonic()
-        subprocess.run([whip, "--quiet", "--speed", "3000", "-m", TEXT], env=env, timeout=30, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        # whip.exe goes to the background and exits; CrackTheClanker.exe keeps running.
+        subprocess.Popen([whip, "--quiet", "--speed", "3000", "-m", TEXT], env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
         time.sleep(5)
         swing(target.x + 240)
         got, other = read(log), read(neighbour_log)
