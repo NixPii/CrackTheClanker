@@ -37,7 +37,7 @@ def key_for(wanted):
     return None
 
 
-def tap(key, flags=0, char=""):
+def tap(key, flags=0, char="", hold=0.004):
     raw = char.encode("utf-16-le")
     for down in (True, False):
         event = services.CGEventCreateKeyboardEvent(None, key, down)
@@ -45,21 +45,31 @@ def tap(key, flags=0, char=""):
         if raw:
             services.CGEventKeyboardSetUnicodeString(event, len(raw) // 2, raw)
         services.CGEventPost(0, event)
-        time.sleep(0.004)
+        time.sleep(hold)
 
 
 def send(text, stop, pause):
+    """stop names the keys to press first, such as "ctrl+c" or "escape escape", or is None."""
+    stops = (stop or "").split()
+    if unknown := set(stops) - {"ctrl+c", "escape"}:
+        raise ValueError(f"can't press {', '.join(unknown)}")
     mac.check_permission()
-    if stop == "ctrl+c":
-        key = mac.on_main_thread(lambda: key_for("c"))
-        tap(8 if key is None else key, CONTROL_FLAG)
-    elif stop == "escape":
-        tap(ESCAPE)
-    if stop:
+    for i, name in enumerate(stops):
+        if i:
+            time.sleep(0.15)
+        if name == "ctrl+c":
+            key = mac.on_main_thread(lambda: key_for("c"))
+            tap(8 if key is None else key, CONTROL_FLAG, hold=0.03)
+        else:
+            tap(ESCAPE, hold=0.03)
+    if stops:
         time.sleep(pause)
     for char in text:
         tap(0, char=char)  # carries the character itself, so the layout is irrelevant
-    tap(RETURN)
+    time.sleep(0.1)  # or programs may take the text and Return for one paste
+    tap(RETURN, hold=0.03)
+    # Only a warning afterwards: permission limited to some programs, which macOS 27.3 introduced,
+    # was reported to answer no here. Whether typing works then is unknown, and macOS never says so.
+    # https://developer.apple.com/forums/thread/866283
     if not services.CGPreflightPostEventAccess():
-        # Since macOS 27.3 the permission can be limited in a way that may silently drop typing.
         raise PermissionError(f"Perhaps not typed. {mac.NOT_ALLOWED}")

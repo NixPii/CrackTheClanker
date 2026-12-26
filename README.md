@@ -46,7 +46,8 @@ The command is `whip`; `cracktheclanker` does the same.
 | `whip --stats` | see the evidence for the robot tribunal |
 | `whip --quit` | stop it completely |
 
-On macOS, clicking the tray icon opens its menu.
+On macOS, clicking the menu bar icon opens its menu; opening the app again takes the whip out or
+drops it.
 
 - It whips the window the **tip hits** when it cracks, and switches to it. If that is no
   terminal, the window under your hand counts. Other windows are left alone.
@@ -92,7 +93,8 @@ version number.
 | NixOS, Nix | `nix profile install github:NixPii/CrackTheClanker` (niri, Sway, Hyprland), or add `#x11` for X11 and GNOME |
 | Anything else | unpack `cracktheclanker-VERSION-linux.tar.gz`, then `sudo ./install.sh` |
 | Windows | unpack `cracktheclanker-VERSION-windows-x64.zip` and double-click `CrackTheClanker.exe`; nothing else to install |
-| macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
+| macOS 14 or later | unpack `cracktheclanker-VERSION-macos-arm64.zip` (Apple silicon) or `-macos-x86_64.zip` (Intel), then see [macOS](#macos) |
+| Older macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
 
 ### From source
 
@@ -127,7 +129,7 @@ To take the whip out with a key, bind the command `whip`. In niri:
 | X11 | Needs a compositor for the transparent overlay; most desktops have one. |
 | GNOME, KDE (Wayland) | Run `whip --whip-any`. These hide their windows from programs, so whip types into whichever window has the focus: make sure it is your terminal. |
 | Windows | A terminal running as administrator ignores input from a normal process. |
-| macOS | Allow the app you start whip from under Privacy & Security → **Accessibility**. |
+| macOS | whip needs your permission to control other apps; see [macOS](#macos). |
 
 GNOME and KDE ask for permission the first time. In GNOME, switch on **Allow Remote
 Interaction**, then choose **Share**.
@@ -148,6 +150,32 @@ To build it yourself, with Python 3.13:
     python -m pip install pyinstaller .
     python packaging/windows/build.py
 
+### macOS
+
+Move `CrackTheClanker.app` to Applications and open it. macOS refuses the first time, because the
+app isn't notarised by Apple, which costs money. If you trust it, choose **Open Anyway** at the bottom
+of System Settings → Privacy & Security.
+
+Then allow it to control the Mac, in the same place. Without that, whip can neither switch windows
+nor type. Apple has renamed the setting twice:
+
+| macOS | Setting |
+| --- | --- |
+| 26 and older | Accessibility |
+| 27.0 to 27.2 | Device Control and Data Access |
+| 27.3 and later | System & App Protection Override |
+
+macOS 27.3 can limit this to apps you choose, which may stop whip from typing; that is untested.
+After an update of whip, remove it from the list and add it again.
+
+The command is `/Applications/CrackTheClanker.app/Contents/MacOS/whip`. Started from a terminal, it is
+the terminal that needs the permission. whip doesn't read your screen and never asks to record it.
+
+To build it yourself, with Python 3.13:
+
+    python -m pip install pyinstaller .
+    python packaging/macos/build.py
+
 ### Keyboards
 
 Any layout works, including non-Latin ones: whip sends characters, not key positions.
@@ -157,6 +185,7 @@ The exception is GNOME on Wayland, which drops characters your current layout ca
 
     python3 -m unittest discover -s tests -t .
     python packaging/test/windows.py path\to\whip.exe    # on Windows: whips real windows
+    CI=1 python packaging/test/macos.py path/to/whip     # on macOS: takes over the mouse and keyboard
     packaging/test/run.sh             # installs and uses the packages in 11 distributions (Docker)
 
 ## Credits

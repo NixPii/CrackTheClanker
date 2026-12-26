@@ -1,0 +1,94 @@
+# Tries out the macOS version on real Macs: push to a branch named macos, or start it by hand.
+# Every step runs even if one before it failed. The results are in annotations and artifacts.
+name: macos
+on:
+  push:
+    branches: [macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  whip:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: packaging/test/annotate.sh install python -m pip install pyinstaller .
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: packaging/test/annotate.sh unit-tests python -m unittest discover -s tests -t . -v
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: packaging/test/annotate.sh build python packaging/macos/build.py
+      - name: Unpack like a user, and look inside
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p build/unpacked
+          ditto -xk dist/*.zip build/unpacked
+          mv build/unpacked/*/CrackTheClanker.app build/unpacked/
+          packaging/test/annotate.sh contents sh -c '
+            ls -l dist; app=build/unpacked/CrackTheClanker.app
+            du -sh "$app"; codesign --verify --deep --strict --verbose=2 "$app"; codesign -dv "$app"
+            plutil -p "$app/Contents/Info.plist"; ls "$app/Contents/Frameworks" "$app/Contents/Frameworks/PySide6/Qt/lib"
+            find "$app" -name "*.dylib" -path "*plugins*"
+            "$app/Contents/MacOS/whip" --stats'
+      - name: Whip Terminal with the packaged program, and open the app
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        env: { EVIDENCE: packaged }
+        run: python packaging/test/macos.py build/unpacked/CrackTheClanker.app/Contents/MacOS/whip build/unpacked/CrackTheClanker.app
+      - name: Whip Terminal with the installed Python program
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env: { EVIDENCE: installed }
+        run: python packaging/test/macos.py "$(command -v whip)" "Terminal=open -a Terminal {victim}"
+      - name: Install other terminals
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          packaging/test/annotate.sh terminals sh -c '
+            for cask in iterm2 ghostty wezterm kitty rio hyper tabby; do brew install --cask "$cask" 2>&1 | tail -n 2; done
+            curl -fsSLo a.dmg https://github.com/alacritty/alacritty/releases/download/v0.17.0/Alacritty-v0.17.0.dmg &&
+              hdiutil attach -quiet -mountpoint /tmp/alacritty a.dmg && cp -R /tmp/alacritty/Alacritty.app /Applications/
+            for app in iTerm Ghostty WezTerm kitty rio Hyper Tabby Alacritty; do
+              xattr -dr com.apple.quarantine "/Applications/$app.app"; ls -d "/Applications/$app.app"; done; true'
+          # Hyper and Tabby only start a shell, so have the shell start the test program.
+          for file in ~/.zshrc ~/.bash_profile; do
+            echo 'if [ -n "$WHIP_VICTIM" ]; then exec "$WHIP_VICTIM"; fi' >> "$file"
+          done
+          defaults write com.googlecode.iterm2 SUEnableAutomaticChecks -bool false
+          defaults write com.googlecode.iterm2 NoSyncTipsDisabled -bool true
+      - name: Whip other terminals
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        env: { EVIDENCE: terminals }
+        run: |
+          apps=/Applications
+          python packaging/test/macos.py build/unpacked/CrackTheClanker.app/Contents/MacOS/whip \
+            "iTerm2=open -a iTerm {victim}" \
+            "Ghostty=open -na Ghostty --args -e {victim}" \
+            "WezTerm=$apps/WezTerm.app/Contents/MacOS/wezterm-gui start -- {victim}" \
+            "kitty=$apps/kitty.app/Contents/MacOS/kitty {victim}" \
+            "Alacritty=$apps/Alacritty.app/Contents/MacOS/alacritty -e {victim}" \
+            "Rio=$apps/rio.app/Contents/MacOS/rio -e {victim}" \
+            "Hyper=$apps/Hyper.app/Contents/MacOS/Hyper" \
+            "Tabby=$apps/Tabby.app/Contents/MacOS/Tabby"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: evidence-${{ matrix.os }}
+          path: build/evidence/
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: app-${{ matrix.os }}
+          path: dist/*.zip
