@@ -79,19 +79,25 @@ class Windows(Backend):
         if self.user32.SendInput(1, self.ctypes.byref(event), self.ctypes.sizeof(event)) != 1:
             raise OSError("SendInput was blocked (is the terminal running as administrator?)")
 
-    def _tap(self, vk=0, scan=0, flags=0):
+    def _tap(self, vk=0, scan=0, flags=0, hold=0.0):
         self._key(vk, scan, flags)
+        time.sleep(hold)
         self._key(vk, scan, flags | 2)  # KEYEVENTF_KEYUP
 
     def send(self, text):
+        # Some terminals (ConEmu, Tabby) miss keys that are pressed for no time at all.
         self._key(0x11)  # Ctrl down
-        self._tap(0x43)  # C
+        time.sleep(0.03)
+        self._tap(0x43, hold=0.03)  # C
+        time.sleep(0.03)
         self._key(0x11, flags=2)
         time.sleep(PAUSE)
         raw = text.encode("utf-16-le")
         for i in range(0, len(raw), 2):  # KEYEVENTF_UNICODE: independent of the layout
             self._tap(scan=int.from_bytes(raw[i:i + 2], "little"), flags=4)
-        self._tap(0x0D)  # Enter
+            time.sleep(0.003)
+        time.sleep(0.1)  # or programs may take the text and Enter for one paste
+        self._tap(0x0D, hold=0.03)  # Enter
 
 
 class X11(Backend):

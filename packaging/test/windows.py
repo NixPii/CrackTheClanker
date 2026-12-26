@@ -46,18 +46,28 @@ def launch(name, command, left):
     log = work / f"{name}.log"
     before = {w.id for w in desk.windows()}
     victim = f'"{sys.executable}" "{here / "victim.py"}" "{log}"'
-    subprocess.Popen(command.replace("{victim}", victim), env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
-    if not wait(lambda: "ready" in read(log), 90):
-        raise RuntimeError("the terminal did not start: " + str([w.name for w in desk.windows() if w.id not in before]))
+    # %WHIP_VICTIM% is for terminals that take the program from a settings file.
+    process = subprocess.Popen(command.replace("{victim}", victim), env={**env, "WHIP_VICTIM": victim}, creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+    def new():
+        return [w for w in desk.windows() if w.id not in before and w.width > 200 and w.height > 100]
+
+    if not wait(lambda: "ready" in read(log) and new(), 45):
+        names = [w.name for w in new()]
+        close(process.pid, *(desk._pid(w.id) for w in new()))
+        raise RuntimeError(f"it did not start: log {read(log)}, windows {names}, exit code {process.poll()}")
     time.sleep(2)
-    new = [w for w in desk.windows() if w.id not in before and w.width > 200 and w.height > 100]
-    if not new:
-        raise RuntimeError("the terminal has no window")
-    window = next((w for w in new if keys.is_terminal(w.name)), new[0])
+    window = next((w for w in new() if keys.is_terminal(w.name)), new()[0])
     user32.ShowWindow(ctypes.c_void_p(window.id), 1)
     user32.SetWindowPos(ctypes.c_void_p(window.id), None, left, 40, 480, 420, 0x14)
     time.sleep(1)
-    return window, log
+    return window, log, process.pid
+
+
+def close(*pids):
+    for pid in pids:
+        subprocess.run(["taskkill", "/f", "/t", "/pid", str(pid)], capture_output=True)
+    time.sleep(1)
 
 
 def swing(middle):
@@ -71,14 +81,17 @@ def swing(middle):
 
 
 def test(whip, name, command):
-    neighbour, neighbour_log = launch(name + "-neighbour", "conhost.exe {victim}", 520)
-    target, log = launch(name, command, 10)
+    neighbour, neighbour_log, neighbour_pid = launch(name + "-neighbour", "conhost.exe {victim}", 520)
+    pids = [neighbour_pid, desk._pid(neighbour.id)]
     try:
+        target, log, pid = launch(name, command, 10)
+        pids += [pid, desk._pid(target.id)]
         # The neighbour has the focus, so whip has to switch.
         desk.focus(neighbour)
         time.sleep(0.5)
         started = time.monotonic()
-        subprocess.run([whip, "--quiet", "-m", TEXT], env=env, timeout=30, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        # whip.exe goes to the background and exits; CrackTheClanker.exe keeps running.
+        subprocess.Popen([whip, "--quiet", "--speed", "3000", "-m", TEXT], env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
         time.sleep(5)
         swing(target.x + 240)
         got, other = read(log), read(neighbour_log)
@@ -91,18 +104,17 @@ def test(whip, name, command):
             print(f"{name}: ok ({target.name})", flush=True)
             return True
         print(f"{name}: FAILED ({target.name}, {time.monotonic() - started:.0f} s)\n  got {got}\n  neighbour got {other}\n"
-              f"  quit says {quit_says!r}\n  log {read(work / 'home' / 'whip.log')}", flush=True)
+              f"  quit says {quit_says!r}\n  log {read(work / 'home' / 'whip.log')} {read(work / 'home' / 'log.jsonl')[-1:]}", flush=True)
         return False
     finally:
-        for window in (target, neighbour):
-            subprocess.run(["taskkill", "/f", "/t", "/pid", str(desk._pid(window.id))], capture_output=True)
-        time.sleep(1)
+        close(*pids)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     whip = os.path.abspath(sys.argv[1])
     targets = [arg.split("=", 1) for arg in sys.argv[2:]] or [
-        ["cmd", "conhost.exe cmd.exe /k {victim}"], ["powershell", 'conhost.exe powershell.exe -NoProfile -Command "& {victim}"']]
+        ["cmd", "conhost.exe cmd.exe /k {victim}"], ["powershell", "conhost.exe powershell.exe -NoProfile -NoExit -Command iex ('& ' + $env:WHIP_VICTIM)"]]
     failed = 0
     for name, command in targets:
         try:
