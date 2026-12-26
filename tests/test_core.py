@@ -92,11 +92,29 @@ class StoreTest(unittest.TestCase):
         for name in ("ConsoleWindowClass cmd.exe", "CASCADIA_HOSTING_WINDOW_CLASS WindowsTerminal.exe", "mintty mintty.exe",
                      "org.wezfurlong.wezterm wezterm-gui.exe", "Window Class alacritty.exe", "Window Class rio.exe",
                      "VirtualConsoleClass ConEmu64.exe", "Chrome_WidgetWin_1 Tabby.exe", "Chrome_WidgetWin_1 Hyper.exe",
-                     "PuTTY putty.exe"):
+                     "PuTTY putty.exe", "Window Class warp.exe", "ConsoleWindowClass claude.exe", "vcxsrv MobaXterm.exe",
+                     "Terminal com.apple.Terminal", "iTerm2 com.googlecode.iterm2", "Warp dev.warp.Warp-Stable",
+                     "dev.warp.Warp", "footclient", "org.codeberg.dnkl.foot", "xterm UXTerm", "qterminal",
+                     "org.gnome.Ptyxis", "gnome-terminal-server Gnome-terminal", "urxvt URxvt"):
             self.assertTrue(keys.is_terminal(name), name)
         for name in ("Chrome_WidgetWin_1 Discord.exe", "Chrome_WidgetWin_1 Code.exe", "vguiPopupWindow steam.exe",
-                     "CabinetWClass explorer.exe", "RiotWindowClass Riot Client.exe", "Notepad Notepad.exe"):
+                     "CabinetWClass explorer.exe", "RiotWindowClass Riot Client.exe", "Notepad Notepad.exe",
+                     "HwndWrapper powershell_ise.exe", "org.x.Warpinator", "Chrome_WidgetWin_1 Cloudflare WARP.exe",
+                     "Cloudflare WARP com.cloudflare.1dot1dot1dot1.macos", "football-manager", "Hyperspace.exe",
+                     "Chrome_WidgetWin_1 claude.exe"):
             self.assertFalse(keys.is_terminal(name), name)
+
+    def test_ai_apps(self):
+        for name in ("Chrome_WidgetWin_1 claude.exe", "Chrome_WidgetWin_1 Claude.exe", "com.anthropic.Claude",
+                     "com.anthropic.claude com.anthropic.Claude", "Claude com.anthropic.claudefordesktop",
+                     "Chrome_WidgetWin_1 ChatGPT.exe", "ChatGPT com.openai.codex"):
+            self.assertTrue(keys.is_ai_app(name), name)
+            self.assertEqual(keys.stop_for(name), "escape escape")
+        for name in ("ConsoleWindowClass claude.exe", "ChatGPT Atlas com.openai.atlas", "Claude", "firefox", "",
+                     "Chrome_WidgetWin_1 Code.exe", "Chrome_WidgetWin_1 Cursor.exe", "claude-notes",
+                     "Claude Notes com.example.notes", "com.mitchellh.ghostty"):
+            self.assertFalse(keys.is_ai_app(name), name)
+            self.assertEqual(keys.stop_for(name), "ctrl+c")
 
     def test_added_terminals(self):
         self.assertTrue(store.add_terminal("Frob"))
@@ -143,6 +161,14 @@ class AimTest(unittest.TestCase):
         app.desk = SimpleNamespace(windows=lambda: found, focused=lambda: windows.Window(9, "ghostty"))
         return app
 
+    def test_whips_ai_apps_with_escape(self):
+        claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
+        app = self.app([claude], message=["FASTER"], dry_run=False)
+        app.last_message, app.keys = None, mock.Mock()
+        with mock.patch.object(windows, "switch_to"), mock.patch.object(store, "log_strike"):
+            app._strike((5, 5), (5, 5))
+        app.keys.send.assert_called_once_with("FASTER", "escape escape")
+
     def test_whips_what_was_hit_not_what_is_focused(self):
         ghostty = windows.Window(1, "com.mitchellh.ghostty", 0, 0, 100, 100)
         xterm = windows.Window(2, "XTerm", 100, 0, 100, 100)
@@ -183,6 +209,46 @@ class AimTest(unittest.TestCase):
         self.assertEqual(windows.hit(found, 2500, 500).id, 2)
         self.assertEqual(windows.hit(found, 2600, 500).id, 3)  # window 2 reaches here, but off its monitor
         self.assertEqual(windows.hit(found, 100, 500).id, 1)
+
+
+class StopTest(unittest.TestCase):
+    def test_waits_between_two_escapes(self):
+        self.assertEqual(keys.stop_keys("ctrl+c"), [("ctrl+c", keys.PAUSE)])
+        self.assertEqual(keys.stop_keys("escape escape"), [("escape", keys.AGAIN), ("escape", keys.PAUSE)])
+        self.assertGreater(keys.AGAIN, 0.8)  # sooner, Claude Desktop rewinds the chat
+        self.assertEqual(keys.stop_keys(None), [])
+
+    def test_unknown_key_types_nothing(self):
+        with mock.patch.object(keys, "run") as run, self.assertRaises(ValueError):
+            keys.X11().send("FASTER", "ctrl+z")
+        run.assert_not_called()
+
+    def test_x11(self):
+        with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"):
+            keys.X11().send("FASTER", "escape")
+        self.assertEqual([call.args[-1] for call in run.call_args_list], ["Escape", "FASTER", "Return"])
+
+    def test_wayland(self):
+        keyboard = mock.MagicMock()
+        keyboard.__enter__.return_value = keyboard
+        for stop, first in (("ctrl+c", [(46, 4)]), ("escape escape", [(1,), (1,)]), (None, [])):
+            keyboard.tap.reset_mock()
+            with mock.patch.object(wl_keyboard, "Keyboard", return_value=keyboard), mock.patch.object(
+                    wl_keyboard.time, "sleep"):
+                wl_keyboard.send("a", keys.stop_keys(stop))
+            self.assertEqual([call.args for call in keyboard.tap.call_args_list], [*first, (30, 0), (28,)])
+
+    def test_portal(self):
+        from whip import portal
+
+        board = portal.Portal.__new__(portal.Portal)
+        board.GLib = mock.Mock(Error=RuntimeError)
+        board._key, board.connect = mock.Mock(side_effect=[RuntimeError, *[None] * 9]), mock.Mock()
+        with mock.patch.object(portal.time, "sleep"):
+            board.send("a", keys.stop_keys("escape"))
+        board.connect.assert_called_once()  # the session had ended
+        pressed = [call.args[0] for call in board._key.call_args_list if call.args[1]]
+        self.assertEqual(pressed, [portal.ESCAPE, portal.ESCAPE, ord("a"), portal.RETURN])
 
 
 class WaylandKeymapTest(unittest.TestCase):

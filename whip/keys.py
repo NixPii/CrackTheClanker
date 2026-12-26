@@ -1,33 +1,64 @@
 """Type into the focused window, per platform. The keyboard layout never matters."""
 
 import os
+import re
 import sys
 import time
 
 from . import wl_keyboard
 from .windows import run
 
+# Names are looked for at the end of a word: "xterm" is in "MobaXterm.exe", but not in "xterminate".
 TERMINALS = (
-    "ghostty", "kitty", "alacritty", "wezterm", "foot", "konsole", "gnome-terminal",
+    "ghostty", "kitty", "alacritty", "wezterm", "konsole", "gnome-terminal",
     "ptyxis", "xterm", "urxvt", "tilix", "terminator", "st-256color", "terminal",
-    "iterm", "warp", "windowsterminal", "consolewindowclass", "conhost", "cmd.exe",
-    "powershell", "pwsh", "mintty", "hyper", "tabby", "conemu", "virtualconsoleclass",
+    "iterm", "windowsterminal", "consolewindowclass", "conhost", "cmd.exe",
+    "powershell", "pwsh", "mintty", "tabby", "conemu", "virtualconsoleclass",
     "cmder", "putty", "termius", "waveterm", "securecrt", "xshell",
 )
-WHOLE_NAMES = ("rio", "st")  # too short to look for inside other names
-PAUSE = 0.35  # give the program time to handle Ctrl+C before typing
+WHOLE_NAMES = ("rio", "st", "foot", "footclient", "hyper", "warp")  # too common inside other names
+# Dedicated AI apps, by the last word of the window name: the program on Windows, the bundle on
+# macOS, the app_id or class on Linux. Code editors are left out, as the message could end up in
+# a file, and so are browsers.
+AI_APPS = (
+    "claude.exe", "com.anthropic.claudefordesktop", "com.anthropic.claude",
+    "chatgpt.exe", "com.openai.codex", "chatgpt",
+)
+PAUSE = 0.35  # give the program time to stop before typing
+# The apps want Escape twice. If it comes twice within 0.8 s while Claude is idle, it rewinds the chat.
+AGAIN = 1.0
 
 
 def is_terminal(name, added=()):
     """Whether a window name is a known terminal, or one the user added."""
     name = name.lower()
-    if any(t in name for t in TERMINALS):
+    if "cloudflare warp" in name:  # a VPN
+        return False
+    if any(re.search(re.escape(t) + "(?![a-z_])", name) for t in TERMINALS):
         return True
     # These must match a whole name, so that "st" does not include Steam.
     # "org.example.Term", "term Term" (X11) and "TermClass term.exe" (Windows) are all Term.
     parts = {name, *name.split()}
     parts |= {part.rsplit(".", 1)[-1] for part in parts} | {part.removesuffix(".exe") for part in parts}
     return any(a.lower() in parts for a in (*WHOLE_NAMES, *added))
+
+
+def is_ai_app(name):
+    # Claude Code started without a terminal has a console window that belongs to claude.exe.
+    return not is_terminal(name) and name.lower().rpartition(" ")[2] in AI_APPS
+
+
+def stop_for(name):
+    """How to interrupt what runs in a window."""
+    return "escape escape" if is_ai_app(name) else "ctrl+c"
+
+
+def stop_keys(stop):
+    """The keys to press, each with the time to wait after it. None presses nothing."""
+    keys = (stop or "").split()
+    if not {"ctrl+c", "escape"}.issuperset(keys):
+        raise ValueError(f"whip can't press {stop!r}")
+    return [(key, AGAIN) for key in keys[:-1]] + [(key, PAUSE) for key in keys[-1:]]
 
 
 class Backend:
@@ -77,14 +108,18 @@ class Windows(Backend):
         time.sleep(hold)
         self._key(vk, scan, flags | 2)  # KEYEVENTF_KEYUP
 
-    def send(self, text):
+    def send(self, text, stop="ctrl+c"):
         # Some terminals (ConEmu, Tabby) miss keys that are pressed for no time at all.
-        self._key(0x11)  # Ctrl down
-        time.sleep(0.03)
-        self._tap(0x43, hold=0.03)  # C
-        time.sleep(0.03)
-        self._key(0x11, flags=2)
-        time.sleep(PAUSE)
+        for key, pause in stop_keys(stop):
+            if key == "escape":
+                self._tap(0x1B, hold=0.03)
+            else:
+                self._key(0x11)  # Ctrl down
+                time.sleep(0.03)
+                self._tap(0x43, hold=0.03)  # C
+                time.sleep(0.03)
+                self._key(0x11, flags=2)
+            time.sleep(pause)
         raw = text.encode("utf-16-le")
         for i in range(0, len(raw), 2):  # KEYEVENTF_UNICODE: independent of the layout
             self._tap(scan=int.from_bytes(raw[i:i + 2], "little"), flags=4)
@@ -94,9 +129,10 @@ class Windows(Backend):
 
 
 class X11(Backend):
-    def send(self, text):
-        run("xdotool", "key", "--clearmodifiers", "ctrl+c")
-        time.sleep(PAUSE)
+    def send(self, text, stop="ctrl+c"):
+        for key, pause in stop_keys(stop):
+            run("xdotool", "key", "--clearmodifiers", key.replace("escape", "Escape"))
+            time.sleep(pause)
         run("xdotool", "type", "--clearmodifiers", "--", text)
         run("xdotool", "key", "Return")
 
@@ -113,8 +149,8 @@ class Wayland(Backend):
             self.portal = Portal()
             self.portal.connect()
 
-    def send(self, text):
-        (self.portal or wl_keyboard).send(text, PAUSE)
+    def send(self, text, stop="ctrl+c"):
+        (self.portal or wl_keyboard).send(text, stop_keys(stop))
 
 
 def backend():

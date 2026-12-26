@@ -20,7 +20,7 @@ for first, plain, shifted in ROWS:
         US[high] = (first + i, True)
         US[low] = (first + i, False)
 TYPING_KEYS = sorted({code for code, _ in US.values()})
-KEY_C, KEY_ENTER = US["c"][0], 28
+KEY_C, KEY_ENTER, KEY_ESCAPE = US["c"][0], 28, 1
 SHIFT, CTRL = 1, 4
 MANAGER = "zwp_virtual_keyboard_manager_v1"
 
@@ -190,12 +190,16 @@ def supported():
         return False
 
 
-def send(text, pause):
+def send(text, stop):
     with Keyboard() as keyboard:
         chunks = list(layouts(text))
         keyboard.use(chunks[0][1] if chunks else {})
-        keyboard.tap(KEY_C, CTRL)
-        time.sleep(pause)
+        for key, pause in stop:
+            if key == "escape":
+                keyboard.tap(KEY_ESCAPE)
+            else:
+                keyboard.tap(KEY_C, CTRL)
+            time.sleep(pause)
         for n, (chunk, places) in enumerate(chunks):
             if n:
                 keyboard.use(places)
