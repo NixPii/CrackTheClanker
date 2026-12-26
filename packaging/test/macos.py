@@ -267,7 +267,7 @@ def native():
         for stop, message, want in ((None, "plain", "line:plain"), ("escape", "esc", "line:\x1besc"), ("escape escape", "twice", "line:\x1b\x1btwice"),
                                     ("ctrl+c", TEXT, "SIGINT")):
             try:
-                mac_type.send(message, stop, 0.35)
+                mac_type.send(message, keys.stop_keys(stop), lambda: None)
             except PermissionError as error:
                 check(f"macOS says typing is allowed ({stop})", False, error)
             pause(1)

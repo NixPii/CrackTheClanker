@@ -335,6 +335,13 @@ def desktop():
     return X11()
 
 
+def check_focus(desk, window):
+    """The program may have quit, or something else come to the front, since switch_to."""
+    now = desk.focused()
+    if not now or now.id != window.id:
+        raise OSError("another window came to the front, so whip stopped typing")
+
+
 def switch_to(desk, window):
     """Focus a window and make sure it worked: typing into the wrong one is the worst outcome."""
     now = desk.focused()

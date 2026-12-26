@@ -48,25 +48,21 @@ def tap(key, flags=0, char="", hold=0.004):
         time.sleep(hold)
 
 
-def send(text, stop, pause):
-    """stop names the keys to press first, such as "ctrl+c" or "escape escape", or is None."""
-    stops = (stop or "").split()
-    if unknown := set(stops) - {"ctrl+c", "escape"}:
-        raise ValueError(f"can't press {', '.join(unknown)}")
+def send(text, stop, check):
+    """stop has the keys to press first, each with the time to wait after it."""
     mac.check_permission()
-    for i, name in enumerate(stops):
-        if i:
-            time.sleep(1.0)  # two quick presses of Escape make Claude Desktop rewind the conversation
+    for name, pause in stop:
         if name == "ctrl+c":
             key = mac.on_main_thread(lambda: key_for("c"))
             tap(8 if key is None else key, CONTROL_FLAG, hold=0.03)
         else:
             tap(ESCAPE, hold=0.03)
-    if stops:
         time.sleep(pause)
+        check()
     for char in text:
         tap(0, char=char)  # carries the character itself, so the layout is irrelevant
     time.sleep(0.1)  # or programs may take the text and Return for one paste
+    check()
     tap(RETURN, hold=0.03)
     # Only a warning afterwards: permission limited to some programs, which macOS 27.3 introduced,
     # was reported to answer no here. Whether typing works then is unknown, and macOS never says so.

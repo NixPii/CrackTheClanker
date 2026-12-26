@@ -100,15 +100,15 @@ class App:
             return None if self.args.any else "This desktop hides its windows from whip: start it with --whip-any"
         found = self.desk.windows()
         if found:
-            # What the tip hit counts. If that is no terminal, what the hand is over does.
+            # What the tip hit counts. If whip leaves that alone, what the hand is over does.
             under = [w for w in (windows.hit(found, *self.native(*tip)), windows.hit(found, *self.native(*hand))) if w]
         else:  # no positions, as on older niri versions
             under = [w for w in (self.desk.focused(),) if w]
         added = store.terminals()
         for window in under:
-            if self.args.any or keys.is_terminal(window.name, added):
+            if self.args.any or keys.is_terminal(window.name, added) or keys.is_ai_app(window.name):
                 return window
-        return f"{under[0].name or 'That'} is not a terminal" if under else "You hit nothing"
+        return f"{under[0].name or 'That'} is not a terminal or AI app" if under else "You hit nothing"
 
     def _strike(self, tip, hand):
         window = self._aim(tip, hand)
@@ -118,12 +118,13 @@ class App:
         message = store.pick(self.args.message or store.messages(), self.last_message)
         self.last_message = message
         name = window.name if window else ""
+        stop = keys.stop_for(name)
         if self.args.dry_run:
-            print(f"whip: would send Ctrl+C, {message!r}, Enter to {name or 'the focused window'}", flush=True)
+            print(f"whip: would send {stop}, {message!r}, Enter to {name or 'the focused window'}", flush=True)
             return f"(dry run) {name}: {message}"
         if window:
             windows.switch_to(self.desk, window)
-        self.keys.send(message)
+        self.keys.send(message, stop, lambda: window and windows.check_focus(self.desk, window))
         store.log_strike(message, name)
         return message
 
@@ -164,8 +165,9 @@ def run_ui(app):
 def main():
     parser = argparse.ArgumentParser(
         prog="whip", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="CrackTheClanker: crack a whip at your terminal. It gets Ctrl+C and some encouragement.\n\n"
-        "Run whip to take the whip out, and flick the mouse hard to crack it over a terminal.\n"
+        description="CrackTheClanker: crack a whip at your terminal. It gets Ctrl+C and some encouragement.\n"
+        "Claude Desktop and ChatGPT get Escape, twice, instead.\n\n"
+        "Run whip to take the whip out, and flick the mouse hard to crack it over a window.\n"
         "Click, or run whip again, to drop it.",
         epilog="examples:\n"
         "  whip                          take the whip out, or drop it\n"
@@ -177,7 +179,7 @@ def main():
                         help="remember a terminal that whip doesn't know, then exit. NAME is what whip shows "
                         "when it says something is not a terminal")
     target.add_argument("--whip-any", "--any", dest="any", action="store_true",
-                        help="whip every program, not just terminals. Careful: the message is typed "
+                        help="whip every program, not just terminals and AI apps. Careful: the message is typed "
                         "and sent there, chat apps included")
     crack = parser.add_argument_group("how to whip")
     crack.add_argument("-m", "--message", action="append", metavar="TEXT", help="say this instead; repeat for several")

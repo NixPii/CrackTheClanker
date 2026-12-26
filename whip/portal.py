@@ -12,7 +12,7 @@ from . import store
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 REMOTE = "org.freedesktop.portal.RemoteDesktop"
-CONTROL_L, RETURN = 0xFFE3, 0xFF0D
+CONTROL_L, RETURN, ESCAPE = 0xFFE3, 0xFF0D, 0xFF1B
 
 
 def keysym(char):
@@ -89,21 +89,23 @@ class Portal:
         self._key(sym, True)
         self._key(sym, False)
 
-    def send(self, text, pause):
-        if self.session:
+    def send(self, text, stop, check):
+        for key, pause in stop:
             try:
-                self._interrupt()
-            except self.GLib.Error:
-                self.session = None  # the desktop ended it, e.g. after a screen lock
-        if not self.session:
-            self.connect()
-            self._interrupt()
-        time.sleep(pause)
+                self._press(key)
+            except self.GLib.Error:  # the desktop ended the session, e.g. after a screen lock
+                self.connect()
+                self._press(key)
+            time.sleep(pause)
+            check()
         for char in text:
             self._tap(keysym(char))
+        check()
         self._tap(RETURN)
 
-    def _interrupt(self):
+    def _press(self, key):
+        if key == "escape":
+            return self._tap(ESCAPE)
         self._key(CONTROL_L, True)
         try:
             self._tap(ord("c"))
