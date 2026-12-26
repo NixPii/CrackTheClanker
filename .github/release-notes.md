@@ -1,6 +1,6 @@
 Your terminal agent has been "thinking" for four minutes. You have a whip.
 
-**New in 0.7.1: Windows.** Download `cracktheclanker-0.7.1-windows-x64.zip`, unpack it and double-click `CrackTheClanker.exe`. There is nothing else to install. It has whipped real windows of Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty, Git Bash (mintty), ConEmu, Tabby and Hyper. Windows may warn about an unknown publisher, because the program isn't signed: choose **More info**, then **Run anyway**.
+**New in 0.7.1: Windows.** Download `cracktheclanker-0.7.1-windows-x64.zip`, unpack it and double-click `CrackTheClanker.exe`. There is nothing else to install. It has whipped real windows of Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty, Git Bash (mintty), ConEmu, Rio and Hyper. Tabby works too, but sometimes loses the message. Windows may warn about an unknown publisher, because the program isn't signed: choose **More info**, then **Run anyway**.
 
 - Flick your mouse to crack it. The terminal you hit gets **Ctrl+C**, then **FASTER** and Enter.
 - It types into the window you *hit*, not the one that happens to have the focus.

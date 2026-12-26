@@ -139,7 +139,7 @@ together. Windows may warn about an unknown publisher, because the programs aren
 choose **More info**, then **Run anyway**.
 
 Tested by really whipping them: Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty,
-Git Bash (mintty), ConEmu, Tabby and Hyper.
+Git Bash (mintty), ConEmu, Rio and Hyper. Tabby works, too, but sometimes loses the message.
 Other known terminals should work, too. The terminals inside VS Code and other editors are left
 alone, as whip can't see whether the terminal or your code has the focus.
 
