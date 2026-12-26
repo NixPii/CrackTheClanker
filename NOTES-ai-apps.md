@@ -1,7 +1,46 @@
 # Notes: whipping AI apps (work in progress, paused)
 
-Research only. No code was changed and nothing was run against a real app. "Code" below means
-read in the app's shipped or public source, "docs" means its documentation. Checked 2026-12-26.
+The code is in main: `AI_APPS`, `stop_for`, `stop_keys` in whip/keys.py. This file is to be deleted
+before 1.0, once the README has an "AI apps" section. The older notes from "Dedicated chat apps" on
+are from before the tests; where they differ, this part is right. "Code" means read in the app's
+shipped or public source, "docs" its documentation. Checked 2026-12-26.
+
+## Seen in Claude Desktop 20.3155.1 on Linux
+
+In Docker on X11, not signed in to any account, with a fake model on localhost. The keys were sent
+**by hand with xdotool, not by whip**: whip itself was started there twice, but gave no result yet.
+
+- Window name: `com.anthropic.claude com.anthropic.Claude`.
+- Claude tab: **one** Escape does not stop a reply; the message is only queued. Two do (seen with
+  0.2 s between them, **not** yet with 1 s), and the message is then sent. Same with the transcript clicked first.
+- Code tab: two Escapes 1 s apart stop the reply and the message is sent, also with the
+  transcript clicked first. When idle, with or without focus, the message is just sent.
+- Code tab with **0.15 to 0.2 s** between them: opened the Rewind dialog, and Enter rewound the chat; when
+  idle, it rewound and sent the old message again with ours. The app's limit is 0.8 s (code). So `AGAIN` is 1.0.
+- **A half-written draft stays and is sent with the message** ("draftFASTER"; seen in the Claude tab
+  before Enter, and in the Code tab with text a stopped message had put back, which was sent).
+- **Not tested:** a file or terminal pane of the Code tab having the focus. The message could land
+  there. If it does, AI apps may have to be off by default.
+- Not tested: a waiting permission question, Wayland, the sign-in screen on Linux.
+
+Windows, by the main session: 19.39161.7 is "Chrome_WidgetWin_1 claude.exe", and the text reached the
+focused box of the sign-in screen (stopped before Enter).
+
+ChatGPT: never run. `ChatGPT.exe` is from its MSIX manifest, `com.openai.codex` and
+`com.anthropic.claudefordesktop` from Homebrew's cask files, `chatgpt` on Linux is a guess. In a chat that has
+answered for 10 s or more, the second Escape only closes the "Stop this response?" dialog, so the
+reply is **not** stopped (code). The older "ChatGPT Classic" is not supported; its bundle id was not checked.
+
+## Left to do
+
+1. Focus in a file and in a terminal pane of the Code tab; then decide whether AI apps stay on by default.
+2. Whip Claude Desktop with whip itself, on X11 and Sway; two Escapes 1 s apart in the Claude tab.
+3. Start ChatGPT on Linux for its window name (image `aiapps-test-gpt` is built, never run).
+4. README section "AI apps": what was run and what was only written, drafts being sent, editors, GNOME and KDE.
+5. Delete this file.
+
+Test files, in /tmp/claude-1000/s/249196054855/scratchpad/aiapps-scripts/e2e (may be gone after a reboot):
+`run.sh 3p bridge` starts the container, `t.sh` sends the keys, `whip.sh` runs whip. Images: `aiapps-test`, `aiapps-test-gpt`.
 
 ## Dedicated chat apps
 
