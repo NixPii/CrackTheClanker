@@ -18,9 +18,13 @@ def detach():
     """Carry on in the background. The original process waits until started() and exits."""
     global _ready
     if sys.platform == "win32":
-        code = f"import sys; sys.path[:0] = {sys.path!r}; from whip.__main__ import main; main()"
+        if getattr(sys, "frozen", False):  # whip.exe has no Python command line
+            command = [sys.executable]
+        else:
+            command = [sys.executable, "-c", f"import sys; sys.path[:0] = {sys.path!r}; "
+                                             "from whip.__main__ import main; main()"]
         subprocess.Popen(
-            [sys.executable, "-c", code, *sys.argv[1:], "--foreground"], close_fds=True,
+            [*command, *sys.argv[1:], "--foreground"], close_fds=True, env={**os.environ, "WHIP_BACKGROUND": "1"},
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
         sys.exit(0)
@@ -39,6 +43,11 @@ def detach():
 def started(log):
     """Startup worked, so stop writing to the terminal and let the original process exit."""
     global _ready
+    if sys.platform == "win32":
+        # In the background, or started by a double click, there is nowhere to print to.
+        if os.environ.get("WHIP_BACKGROUND") or sys.stderr is None:
+            sys.stdout = sys.stderr = open(log, "w", encoding="utf-8", buffering=1)
+        return
     if _ready is None:
         return
     null = os.open(os.devnull, os.O_RDONLY)

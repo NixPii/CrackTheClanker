@@ -11,8 +11,10 @@ TERMINALS = (
     "ghostty", "kitty", "alacritty", "wezterm", "foot", "konsole", "gnome-terminal",
     "ptyxis", "xterm", "urxvt", "tilix", "terminator", "st-256color", "terminal",
     "iterm", "warp", "windowsterminal", "consolewindowclass", "conhost", "cmd.exe",
-    "powershell", "pwsh", "mintty", "hyper", "tabby",
+    "powershell", "pwsh", "mintty", "hyper", "tabby", "conemu", "virtualconsoleclass",
+    "cmder", "putty", "termius", "waveterm", "securecrt", "xshell",
 )
+WHOLE_NAMES = ("rio", "st")  # too short to look for inside other names
 PAUSE = 0.35  # give the program time to handle Ctrl+C before typing
 
 
@@ -21,11 +23,11 @@ def is_terminal(name, added=()):
     name = name.lower()
     if any(t in name for t in TERMINALS):
         return True
-    # Added names must match a whole name, so that adding "st" does not add Steam.
+    # These must match a whole name, so that "st" does not include Steam.
     # "org.example.Term", "term Term" (X11) and "TermClass term.exe" (Windows) are all Term.
     parts = {name, *name.split()}
     parts |= {part.rsplit(".", 1)[-1] for part in parts} | {part.removesuffix(".exe") for part in parts}
-    return any(a.lower() in parts for a in added)
+    return any(a.lower() in parts for a in (*WHOLE_NAMES, *added))
 
 
 class Backend:

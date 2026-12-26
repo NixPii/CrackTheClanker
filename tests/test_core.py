@@ -88,15 +88,25 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.pick(["one", "two"], last="one"), "two")
         self.assertEqual(store.pick(["one"], last="one"), "one")
 
+    def test_known_terminals(self):
+        for name in ("ConsoleWindowClass cmd.exe", "CASCADIA_HOSTING_WINDOW_CLASS WindowsTerminal.exe", "mintty mintty.exe",
+                     "org.wezfurlong.wezterm wezterm-gui.exe", "Window Class alacritty.exe", "Window Class rio.exe",
+                     "VirtualConsoleClass ConEmu64.exe", "Chrome_WidgetWin_1 Tabby.exe", "Chrome_WidgetWin_1 Hyper.exe",
+                     "PuTTY putty.exe"):
+            self.assertTrue(keys.is_terminal(name), name)
+        for name in ("Chrome_WidgetWin_1 Discord.exe", "Chrome_WidgetWin_1 Code.exe", "vguiPopupWindow steam.exe",
+                     "CabinetWClass explorer.exe", "RiotWindowClass Riot Client.exe", "Notepad Notepad.exe"):
+            self.assertFalse(keys.is_terminal(name), name)
+
     def test_added_terminals(self):
-        self.assertTrue(store.add_terminal("Rio"))
-        self.assertTrue(store.add_terminal("st"))
-        self.assertFalse(store.add_terminal("rio"))
+        self.assertTrue(store.add_terminal("Frob"))
+        self.assertTrue(store.add_terminal("tt"))
+        self.assertFalse(store.add_terminal("frob"))
         added = store.terminals()
-        self.assertEqual(added, ["Rio", "st"])
-        for name in ("rio", "com.raphaelamorim.rio", "rio Rio", "Window Class rio.exe", "st"):
+        self.assertEqual(added, ["Frob", "tt"])
+        for name in ("frob", "com.example.frob", "frob Frob", "Window Class frob.exe", "tt"):
             self.assertTrue(keys.is_terminal(name, added), name)
-        for name in ("steam", "Riot Client", "firefox"):
+        for name in ("mutter", "Frobnicator", "firefox"):
             self.assertFalse(keys.is_terminal(name, added), name)
 
     def test_stats(self):
@@ -113,14 +123,14 @@ class AimTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def test_added_terminal_and_whip_any(self):
-        rio = windows.Window(1, "rio", 0, 0, 100, 100)
-        app = self.app([rio])
+        frob = windows.Window(1, "frob", 0, 0, 100, 100)
+        app = self.app([frob])
         self.assertIn("not a terminal", app._aim((5, 5), (5, 5)))
-        self.added.return_value = ["Rio"]
-        self.assertIs(app._aim((5, 5), (5, 5)), rio)
+        self.added.return_value = ["Frob"]
+        self.assertIs(app._aim((5, 5), (5, 5)), frob)
         self.added.return_value = []
         app.args.any = True
-        self.assertIs(app._aim((5, 5), (5, 5)), rio)
+        self.assertIs(app._aim((5, 5), (5, 5)), frob)
 
     def app(self, found, **args):
         from types import SimpleNamespace

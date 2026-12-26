@@ -19,11 +19,27 @@ jobs:
       - run: ls dist/*.xbps dist/*.deb dist/*.apk && cd dist && sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: dist
+          name: dist-linux
           path: dist/
           if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pyinstaller .
+      - run: python packaging/windows/build.py
+      - name: Whip a real console with the finished program
+        run: python packaging/test/windows.py (Get-Item build/windows/cracktheclanker-*/whip.exe)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*.zip
+          if-no-files-found: error
   publish:
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,8 +47,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: dist
+          pattern: dist-*
+          merge-multiple: true
           path: dist
+      - run: cd dist && rm SHA256SUMS && sha256sum -- * > ../sums && mv ../sums SHA256SUMS && cat SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "CrackTheClanker ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
