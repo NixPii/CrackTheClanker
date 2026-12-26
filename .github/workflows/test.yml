@@ -19,3 +19,9 @@ jobs:
       - run: python -m pip install ".[x11]"
       - run: python -m unittest discover -s tests -t . -v
       - run: whip --stats
+      - if: runner.os == 'Windows'
+        run: |
+          python -m pip install pyinstaller
+          python packaging/windows/build.py
+          if ($LASTEXITCODE) { exit 1 }
+          python packaging/test/windows.py (Get-Item build/windows/cracktheclanker-*/whip.exe)
