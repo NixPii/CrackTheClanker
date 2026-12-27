@@ -8,7 +8,9 @@ import threading
 
 from . import core, detach, keys, sound, store, windows
 
-ADDRESS = ("127.0.0.1", int(os.environ.get("WHIP_PORT", 47833)))  # talks to the running whip
+# Talks to the running whip. Each user of a computer has their own: the first one on Linux gets 47833.
+USER = os.getuid() % 1000 if hasattr(os, "getuid") else 0
+ADDRESS = ("127.0.0.1", int(os.environ.get("WHIP_PORT") or 47833 + USER))
 
 
 class App:
