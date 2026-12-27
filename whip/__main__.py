@@ -165,6 +165,13 @@ class App:
         return message
 
 
+def positive(text):
+    value = float(text)
+    if not 0 < value < float("inf"):
+        raise ValueError
+    return value
+
+
 def tell_running(command):
     """Pass a command to the whip already running. False if there is none."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
@@ -219,7 +226,7 @@ def main():
                         "and sent there, chat apps included")
     crack = parser.add_argument_group("how to whip")
     crack.add_argument("-m", "--message", action="append", metavar="TEXT", help="say this instead; repeat for several")
-    crack.add_argument("--speed", type=float,
+    crack.add_argument("--speed", type=positive,
                        help=f"tip speed needed to crack; higher is harder (default {core.CRACK_SPEED:.0f}, "
                        "or what you chose in the tray menu)")
     crack.add_argument("--cooldown", type=float, default=core.COOLDOWN, metavar="SECONDS",

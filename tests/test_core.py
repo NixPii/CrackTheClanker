@@ -134,6 +134,15 @@ class StoreTest(unittest.TestCase):
         app = start()  # any and practice are off again, the others were saved
         self.assertEqual((app.sound, app.any, app.practice, app.speed), (False, False, False, 3000.0))
 
+    def test_speed_must_be_a_positive_number(self):
+        from whip import __main__ as cli
+
+        for speed in ("0", "-1", "nan", "inf", "fast"):
+            with mock.patch.object(sys, "argv", ["whip", "--stats", "--speed", speed]), mock.patch.object(
+                    sys, "stderr"), self.assertRaises(SystemExit) as end:
+                cli.main()
+            self.assertEqual(end.exception.code, 2, speed)
+
     def test_custom_messages(self):
         with open(os.path.join(self.home.name, "messages.txt"), "w") as f:
             f.write("one\n\n  two  \n")
