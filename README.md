@@ -180,7 +180,7 @@ To take the whip out with a key, bind the command `whip`. In niri:
 | niri, Sway, Hyprland | Nothing to set up. |
 | X11 | Needs a compositor for the transparent overlay; most desktops have one. |
 | GNOME, KDE (Wayland) | Run `whip --whip-any`, or switch on **Whip any window**. These hide their windows from programs, so whip types into whichever window has the focus: make sure it is your terminal. |
-| Windows | A terminal running as administrator ignores input from a normal process. |
+| Windows | A terminal running as administrator ignores input from a normal process, and whip says so. While such a window is in front, whip can't switch to another one. |
 | macOS | whip needs your permission to control other apps; see [macOS](#macos). |
 
 GNOME and KDE ask for permission the first time. In GNOME, switch on **Allow Remote
@@ -226,7 +226,8 @@ the terminal that needs the permission. whip doesn't read your screen and never 
 
 Tested by really whipping them, on Apple silicon and Intel: Terminal, iTerm2, Ghostty, WezTerm and
 Alacritty, and on Intel also Hyper. Tabby gets Ctrl+C twice if nothing was typed in it before, then the
-message. Rio gets nothing yet. kitty is untested.
+message. Rio shows a welcome screen on its first start that swallows all keys: press Enter there first.
+kitty is untested.
 
 To build it yourself, with Python 3.13:
 

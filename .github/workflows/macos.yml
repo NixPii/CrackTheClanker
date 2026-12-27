@@ -62,6 +62,7 @@ jobs:
               xattr -dr com.apple.quarantine "/Applications/$app.app"; ls -d "/Applications/$app.app"; done; true'
           defaults write com.googlecode.iterm2 SUEnableAutomaticChecks -bool false
           defaults write com.googlecode.iterm2 NoSyncTipsDisabled -bool true
+          mkdir -p ~/.config/rio && touch ~/.config/rio/config.toml  # or its welcome screen swallows the keys
       - name: Whip other terminals
         if: ${{ !cancelled() }}
         continue-on-error: true

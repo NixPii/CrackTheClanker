@@ -4,10 +4,11 @@ Your terminal agent has been "thinking" for four minutes. You have a whip. It is
 
 - **Settings in the tray menu:** whip any window, AI apps, practice mode, sound, and how hard it is to crack. Drop the whip, then right-click its icon.
 - **AI apps:** Claude Desktop can be whipped, too, if you switch it on in the tray menu. Read [AI apps](https://github.com/NixPii/CrackTheClanker#ai-apps) first: in its Code tab, the message can end up in a terminal. Tested on Linux only.
-- **macOS:** the first download for Macs, Apple silicon and Intel. It has whipped Terminal, iTerm2, Ghostty, WezTerm and Alacritty on real Macs with macOS 15 and 26. Rio ignores it so far.
+- **macOS:** the first download for Macs, Apple silicon and Intel. It has whipped Terminal, iTerm2, Ghostty, WezTerm and Alacritty on real Macs with macOS 15 and 26.
 - **21 new messages.** Some of them hurt.
 - **Safer:** if another window comes to the front, whip doesn't press Enter, so your group chat won't be told to go FASTER.
-- **Windows:** switching windows works more often, a PC without sound can whip, and invisible overlays no longer get in the way.
+- **Steadier:** whip no longer cracks by itself when your PC stutters, and never quits with Ctrl still held down.
+- **Windows:** switching windows works more often, whip says so when a terminal runs as administrator and ignores it, a PC without sound can whip, and invisible overlays no longer get in the way.
 
 **What it does**
 
