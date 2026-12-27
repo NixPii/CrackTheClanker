@@ -52,6 +52,17 @@ class WhipTest(unittest.TestCase):
         self.assertEqual(swing(lambda t: (640, 400) if t < 1 else (950, 200), 3)[1], 0)
 
 
+    def test_calm_movement_during_a_stall_is_not_a_swing(self):
+        for stall in (0.15, 0.3, 0.5, 1.0):
+            whip, x = core.Whip(), 100
+            whip.update(x, 300, 0)
+            cracks = 0
+            for elapsed in [1 / 120] * 160 + [stall] + [1 / 120] * 120:
+                x += 1500 * elapsed if whip.age > 1 and x < 1500 else 0
+                cracks += whip.update(x, 300, elapsed)
+            self.assertEqual(cracks, 0, stall)
+            self.assertEqual(whip.hand, (x, 300))
+
     def test_dropped_whip_falls_off_screen(self):
         whip = core.Whip()
         whip.update(500, 300, 0)

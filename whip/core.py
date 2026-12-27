@@ -13,6 +13,7 @@ ITERATIONS = 18
 TIP_LIGHTNESS = 5.0  # how much easier the tip is to move than the grip
 CRACK_SPEED = 4500.0  # tip speed in px/s; raise it if the whip cracks too easily
 JUMP_SPEED = 17000.0  # px/s; faster than any hand
+MAX_LAG = 0.1  # seconds to catch up on after a stall
 COOLDOWN = 2.5  # seconds. A quick double Ctrl+C would quit many CLI tools.
 ARM_DELAY = 0.6
 FLASH_TIME = 0.4
@@ -58,7 +59,15 @@ class Whip:
             moved = math.dist(self.hand, (x, y)) if self.hand else math.inf
             if moved > 280 and moved > JUMP_SPEED * max(elapsed, 1 / 60):
                 self.reset(x, y)  # first sighting, or the pointer was moved by a program
-        self.lag = min(self.lag + elapsed, 0.1)
+            elif elapsed > MAX_LAG:
+                # The whole movement in so little time would be a flick, so carry the whip part of the way.
+                part = 1 - MAX_LAG / elapsed
+                dx, dy = (x - self.hand[0]) * part, (y - self.hand[1]) * part
+                for p in (*self.points, *self.prev):
+                    p[0] += dx
+                    p[1] += dy
+                self.hand = tuple(self.points[0])
+        self.lag = min(self.lag + elapsed, MAX_LAG)
         steps = int(self.lag / DT)
         if not steps:
             return False
