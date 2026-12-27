@@ -154,7 +154,9 @@ class X11(Backend):
             run("xdotool", "key", "--clearmodifiers", key.replace("escape", "Escape").replace("f6", "F6"))
             time.sleep(pause)
             check()
-        run("xdotool", "type", "--clearmodifiers", "--", text)
+        # For letters the layout lacks, xdotool changes a key for a moment. A busy terminal
+        # looks at it too late and drops the letter, so give it more than the usual 12 ms.
+        run("xdotool", "type", "--clearmodifiers", "--delay", "12" if text.isascii() else "40", "--", text)
         check()
         run("xdotool", "key", "Return")
 
