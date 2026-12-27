@@ -71,8 +71,13 @@ class Portal:
             "session_handle_token": Variant("s", f"whip{os.getpid()}_{self.count}")})["session_handle"]
         options = {"types": Variant("u", 1), "persist_mode": Variant("u", 2)}  # keyboard; until revoked
         if self.token_file.exists():
-            options["restore_token"] = Variant("s", self.token_file.read_text().strip())
-        self._request("SelectDevices", "(oa{sv})", session, options=options)
+            options["restore_token"] = Variant("s", self.token_file.read_text(errors="replace").strip())
+        try:
+            self._request("SelectDevices", "(oa{sv})", session, options=options)
+        except self.GLib.Error:
+            if options.pop("restore_token", None) is None:
+                raise
+            self._request("SelectDevices", "(oa{sv})", session, options=options)  # the token was damaged: ask again
         results = self._request("Start", "(osa{sv})", session, "", timeout=120)
         if not results.get("devices", 0) & 1:
             raise OSError("permission to type was refused")

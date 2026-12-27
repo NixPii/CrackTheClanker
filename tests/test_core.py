@@ -434,6 +434,26 @@ class StopTest(unittest.TestCase):
                          [(portal.SHIFT_L, True), (portal.F6, True), (portal.F6, False), (portal.SHIFT_L, False)])
 
 
+    def test_portal_asks_again_if_its_token_is_damaged(self):
+        from whip import portal
+
+        board = portal.Portal.__new__(portal.Portal)
+        board.GLib, board.count, board.token_file = mock.Mock(Error=RuntimeError, Variant=lambda _, x: x), 0, mock.Mock()
+        board.token_file.read_text.return_value = ""
+        asked = []
+
+        def request(method, *_, options=None, **__):
+            asked.append((method, "restore_token" in (options or {})))
+            if options and options.get("restore_token") == "":
+                raise RuntimeError("Restore token is not valid")
+            return {"session_handle": "/s", "devices": 1, "restore_token": "new"}
+
+        board._request = request
+        board.connect()
+        self.assertEqual(asked, [("CreateSession", False), ("SelectDevices", True), ("SelectDevices", False), ("Start", False)])
+        board.token_file.write_text.assert_called_once_with("new")
+
+
 class WaylandKeymapTest(unittest.TestCase):
     def test_every_character_gets_its_own_typing_key(self):
         every = "".join(map(chr, range(32, 127)))
