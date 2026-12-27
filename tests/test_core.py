@@ -102,7 +102,7 @@ class StoreTest(unittest.TestCase):
         store.save_setting("speed", 7500.0)
         self.assertEqual(store.settings(), {**store.SETTINGS, "sound": False, "speed": 7500.0})
         for damaged in ("", "{", "[]", "null", '{"speed": -1, "sound": "no", "ai_apps": 0}', '{"speed": true}',
-                        '{"speed": NaN}'):
+                        '{"speed": NaN}', '{"speed": 1' + "0" * 400 + "}"):
             with open(path, "w") as f:
                 f.write(damaged)
             self.assertEqual(store.settings(), store.SETTINGS, damaged)
@@ -140,6 +140,16 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.messages(), ["one", "two"])
         self.assertEqual(store.pick(["one", "two"], last="one"), "two")
         self.assertEqual(store.pick(["one"], last="one"), "one")
+
+    def test_files_saved_by_windows_programs(self):
+        path = os.path.join(self.home.name, "messages.txt")
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write("HURRY\n")
+        self.assertEqual(store.messages(), ["HURRY"])
+        with open(path, "w", encoding="utf-16") as f:
+            f.write("HURRY\n")
+        with self.assertRaisesRegex(OSError, "messages.txt as UTF-8"):
+            store.messages()
 
     def test_known_terminals(self):
         for name in ("ConsoleWindowClass cmd.exe", "CASCADIA_HOSTING_WINDOW_CLASS WindowsTerminal.exe", "mintty mintty.exe",
@@ -185,7 +195,9 @@ class StoreTest(unittest.TestCase):
         self.assertIn("No whippings", store.stats())
         store.log_strike("FASTER", "ghostty")
         store.log_strike("FASTER", "ghostty")
-        self.assertRegex(store.stats(), r"Total lashes +2\n")
+        with open(os.path.join(self.home.name, "log.jsonl"), "ab") as f:
+            f.write(b'{"at": "2026-12-01T10:00:00", "message": []}\nnull\n{"at": "2026-12-01T10:00:00", "mess\xc3')
+        self.assertRegex(store.stats(), r"Total lashes +3\n")
 
 
 class AimTest(unittest.TestCase):

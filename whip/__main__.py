@@ -236,7 +236,10 @@ def main():
 
     if args.add_terminal:
         for name in filter(None, map(str.strip, args.add_terminal)):
-            print(f"whip: added {name}" if store.add_terminal(name) else f"whip: {name} was already added")
+            try:
+                print(f"whip: added {name}" if store.add_terminal(name) else f"whip: {name} was already added")
+            except OSError as error:
+                raise SystemExit(f"whip: {error}")
         return
     if args.stats:
         print(store.stats())
