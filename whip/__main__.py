@@ -60,6 +60,7 @@ class App:
             self.drop()
             return
         self.whip.put_away()
+        self.whip.banner = "practice" if self.practice else "whips ANY window" if self.any else ""
         if not self.out:
             self.out = True
             self.ui.show()
@@ -119,7 +120,7 @@ class App:
     def _aim(self, tip, hand):
         """The window that was whipped, or a string saying why there is none."""
         if self.desk is None:
-            return None if self.any else "This desktop hides its windows: switch on Whip any window in the tray menu"
+            return None if self.any else "This desktop hides its windows: start whip with --whip-any"
         found = self.desk.windows()
         if found:
             # What the tip hit counts. If whip leaves that alone, what the hand is over does.

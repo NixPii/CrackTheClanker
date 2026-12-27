@@ -46,7 +46,8 @@ The command is `whip`; `cracktheclanker` does the same.
 | `whip --stats` | see the evidence for the robot tribunal |
 | `whip --quit` | stop it completely |
 
-Right-click the tray icon for the settings (on macOS, click the menu bar icon):
+**Settings:** put the whip away, then right-click the tray icon (on macOS, click the menu bar icon).
+Windows may hide the icon behind the **^** in the taskbar. GNOME shows no tray icons without an extension.
 
 | Setting | What it does |
 | --- | --- |
