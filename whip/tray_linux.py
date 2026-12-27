@@ -52,9 +52,10 @@ def icon_pixmap(size=64):
 
 
 class Tray:
-    def __init__(self, on_click, on_quit):
+    def __init__(self, on_click, items):
         self.on_click = on_click
-        self.items = {1: ("Take out / drop the whip", on_click), 2: ("Quit", on_quit)}
+        self.items = dict(enumerate(items, 1))  # see menu.py
+        self.revision = 1
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         except GLib.Error:
@@ -98,8 +99,15 @@ class Tray:
     def _props(self, item):
         if item == 0:
             return {"children-display": GLib.Variant("s", "submenu")}
-        return {"label": GLib.Variant("s", self.items[item][0]),
-                "enabled": GLib.Variant("b", True), "visible": GLib.Variant("b", True)}
+        item = self.items[item]
+        if item is None:
+            return {"type": GLib.Variant("s", "separator"), "visible": GLib.Variant("b", True)}
+        props = {"label": GLib.Variant("s", item.label),
+                 "enabled": GLib.Variant("b", True), "visible": GLib.Variant("b", True)}
+        if item.checked:
+            props["toggle-type"] = GLib.Variant("s", "radio" if item.radio else "checkmark")
+            props["toggle-state"] = GLib.Variant("i", int(item.checked()))
+        return props
 
     def _menu_call(self, _bus, _sender, _path, _iface, method, params, invocation):
         args = params.unpack()
@@ -110,7 +118,7 @@ class Tray:
             if args[0] == 0 and args[1] != 0:
                 children = [GLib.Variant("(ia{sv}av)", (i, self._props(i), [])) for i in self.items]
             item = args[0] if args[0] in self.items else 0
-            reply = GLib.Variant("(u(ia{sv}av))", (1, (item, self._props(item), children)))
+            reply = GLib.Variant("(u(ia{sv}av))", (self.revision, (item, self._props(item), children)))
         elif method == "GetGroupProperties":
             wanted = [i for i in args[0] or (0, *self.items) if i == 0 or i in self.items]
             reply = GLib.Variant("(a(ia{sv}))", ([(i, self._props(i)) for i in wanted],))
@@ -128,5 +136,8 @@ class Tray:
             reply = GLib.Variant("(aiai)", ([], []))
         invocation.return_value(reply)
         for item in clicked:
-            if item in self.items:
-                self.items[item][1]()
+            if self.items.get(item):
+                self.items[item].action()
+                self.revision += 1  # have the bar ask again for the check marks
+                self.bus.emit_signal(None, "/MenuBar", "com.canonical.dbusmenu", "LayoutUpdated",
+                                     GLib.Variant("(ui)", (self.revision, 0)))

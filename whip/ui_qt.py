@@ -6,14 +6,14 @@ import sys
 
 try:
     from PySide6.QtCore import QElapsedTimer, QPointF, QSocketNotifier, Qt, QTimer
-    from PySide6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    from PySide6.QtGui import QActionGroup, QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
     from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 except ImportError:  # the same API, and packaged by more distributions
     from PyQt6.QtCore import QElapsedTimer, QPointF, QSocketNotifier, Qt, QTimer
-    from PyQt6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    from PyQt6.QtGui import QActionGroup, QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
     from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
-from . import core
+from . import core, menu as tray_menu
 
 if sys.platform == "darwin":
     from . import mac
@@ -107,6 +107,35 @@ class Overlay:
             window.update()
 
 
+def fill_menu(menu, app, changed):
+    """Fill the tray menu, and call changed now and after every click."""
+    actions = []
+
+    def refresh():
+        for item, action in actions:
+            action.setChecked(item.checked())
+        changed()
+
+    def click(item):
+        item.action()
+        refresh()
+
+    for item in tray_menu.build(app):
+        if item is None:
+            menu.addSeparator()
+            continue
+        action = menu.addAction(item.label)
+        action.triggered.connect(lambda *_, item=item: click(item))
+        if item.checked:
+            action.setCheckable(True)
+            if item.radio:
+                group = QActionGroup(action)  # only makes it look like one of several choices
+                group.setExclusionPolicy(QActionGroup.ExclusionPolicy.None_)
+                group.addAction(action)
+            actions.append((item, action))
+    refresh()
+
+
 def run(app):
     if sys.platform == "darwin":  # or Qt takes the focus and a place in the Dock
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
@@ -121,10 +150,9 @@ def run(app):
     draw_lines(painter, core.icon_lines(64))
     painter.end()
     tray = QSystemTrayIcon(QIcon(pixmap))
-    tray.setToolTip("CrackTheClanker")
     menu = QMenu()
-    menu.addAction("Take out / drop the whip", app.toggle)
-    menu.addAction("Quit", qt.quit)
+    fill_menu(menu, app, lambda: tray.setToolTip(
+        "CrackTheClanker: whips ANY window" if app.any else "CrackTheClanker"))
     tray.setContextMenu(menu)
     if sys.platform != "darwin":  # there, a click already opens the menu
         tray.activated.connect(

@@ -46,21 +46,28 @@ The command is `whip`; `cracktheclanker` does the same.
 | `whip --stats` | see the evidence for the robot tribunal |
 | `whip --quit` | stop it completely |
 
-On macOS, clicking the menu bar icon opens its menu; opening the app again takes the whip out or
-drops it.
+Right-click the tray icon for the settings (on macOS, click the menu bar icon):
+
+| Setting | What it does |
+| --- | --- |
+| Whip any window | whips every program, not only terminals. Careful: the message is typed and sent there too. Off again after you quit whip |
+| Whip AI apps | whips apps such as Claude Desktop |
+| Practice | shows everything but types nothing. Off again after you quit whip |
+| Sound | the crack |
+| Easy to crack, Normal, Hard to crack | how hard you have to flick the mouse |
 
 - It whips the window the **tip hits** when it cracks, and switches to it. If that is no
   terminal, the window under your hand counts. Other windows are left alone.
 - A terminal whip doesn't know? `whip --add-terminal NAME` remembers it, using the name whip
   shows when it says "NAME is not a terminal". This works while whip is running.
-- `whip --whip-any` whips every program. Careful: the message is typed and sent there too.
+- `whip --whip-any` starts with **Whip any window** on, `whip --dry-run` with **Practice** on.
 - It leaves the terminal you start it from, so you can whip that one too.
 - Strikes are at least 2.5 s apart, because a quick double Ctrl+C quits many CLI tools.
 - Some agents quit on Ctrl+C instead of just stopping, by their own documentation or code: OpenCode,
   Crush and Factory Droid, and Gemini CLI when it is idle. The message then lands in your shell.
 - At a plain shell prompt, the message is run as a command. The built-in ones are harmless.
-- `whip --dry-run` shows everything but types nothing.
-- Too easy or too hard to crack? Change `--speed` (default 4500, higher is harder).
+- Neither easy, normal nor hard enough? `--speed` takes any number (normal is 4500, higher is harder).
+  Options count for one run and win over the settings in the menu.
 - `whip --tray` starts with the whip put away, for autostart.
 
 ## Make it yours
@@ -70,6 +77,7 @@ or `%APPDATA%\whip` (Windows):
 
 - `messages.txt`: your own messages, one per line. Changes apply at the next crack.
 - `terminals.txt`: the terminals you added, one per line. Delete a line to remove one.
+- `settings.json`: what you chose in the tray menu.
 - `crack-1.wav` to `crack-4.wav`: replace them with your own sounds.
 - `log.jsonl`: every lash, with time, message and window.
 - `whip.log`: errors, if something doesn't work.
@@ -127,7 +135,7 @@ To take the whip out with a key, bind the command `whip`. In niri:
 | --- | --- |
 | niri, Sway, Hyprland | Nothing to set up. |
 | X11 | Needs a compositor for the transparent overlay; most desktops have one. |
-| GNOME, KDE (Wayland) | Run `whip --whip-any`. These hide their windows from programs, so whip types into whichever window has the focus: make sure it is your terminal. |
+| GNOME, KDE (Wayland) | Run `whip --whip-any`, or switch on **Whip any window**. These hide their windows from programs, so whip types into whichever window has the focus: make sure it is your terminal. |
 | Windows | A terminal running as administrator ignores input from a normal process. |
 | macOS | whip needs your permission to control other apps; see [macOS](#macos). |
 

@@ -17,11 +17,16 @@ class App:
     def __init__(self, args, control):
         self.args = args
         self.control = control
-        self.whip = core.Whip(args.speed, args.cooldown)
+        # Options count for this run only. What the tray menu changes is saved, except any and
+        # practice: forgetting that they are on would be a nasty surprise next time.
+        saved = store.settings()
+        self.any, self.practice, self.ai_apps = args.any, args.dry_run, saved["ai_apps"]
+        self.sound = saved["sound"] and not args.quiet
+        self.sounds = sound.load(store.folder())
+        self.whip = core.Whip(args.speed or saved["speed"], args.cooldown)
         self.keys = keys.backend()
         self.desk = windows.desktop()
         self.native = lambda x, y: (x, y)  # overlay to desktop coordinates; Qt replaces this
-        self.sounds = [] if args.quiet else sound.load(store.folder())
         self.busy = threading.Lock()
         self.out = False
         self.last_message = None
@@ -32,6 +37,23 @@ class App:
         detach.started(store.folder() / "whip.log")
         if not self.args.tray:
             self.toggle()
+
+    @property
+    def speed(self):
+        return self.whip.crack_speed
+
+    @speed.setter
+    def speed(self, value):
+        self.whip.crack_speed = value
+
+    def change(self, name, value):
+        """Change a setting from the tray menu."""
+        setattr(self, name, value)
+        if name in store.SETTINGS:
+            try:
+                store.save_setting(name, value)
+            except OSError as error:
+                print(f"whip: can't save the settings: {error}", file=sys.stderr)
 
     def toggle(self):
         if self.out and not self.whip.dropped:
@@ -72,7 +94,7 @@ class App:
     def frame(self, x, y, elapsed, floor):
         if self.whip.update(x, y, elapsed):
             threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y)), daemon=True).start()
-            if self.sounds:
+            if self.sound:
                 try:
                     sound.play(random.choice(self.sounds))
                 except (OSError, RuntimeError) as error:  # such as no sound card
@@ -97,7 +119,7 @@ class App:
     def _aim(self, tip, hand):
         """The window that was whipped, or a string saying why there is none."""
         if self.desk is None:
-            return None if self.args.any else "This desktop hides its windows from whip: start it with --whip-any"
+            return None if self.any else "This desktop hides its windows: switch on Whip any window in the tray menu"
         found = self.desk.windows()
         if found:
             # What the tip hit counts. If whip leaves that alone, what the hand is over does.
@@ -106,9 +128,13 @@ class App:
             under = [w for w in (self.desk.focused(),) if w]
         added = store.terminals()
         for window in under:
-            if self.args.any or keys.is_terminal(window.name, added) or keys.is_ai_app(window.name):
+            if self.any or keys.is_terminal(window.name, added) or self.ai_apps and keys.is_ai_app(window.name):
                 return window
-        return f"{under[0].name or 'That'} is not a terminal or AI app" if under else "You hit nothing"
+        if not under:
+            return "You hit nothing"
+        if keys.is_ai_app(under[0].name):
+            return "Whipping AI apps is switched off in the tray menu"
+        return f"{under[0].name or 'That'} is not a terminal" + (" or AI app" if self.ai_apps else "")
 
     def _strike(self, tip, hand):
         window = self._aim(tip, hand)
@@ -119,9 +145,9 @@ class App:
         self.last_message = message
         name = window.name if window else ""
         stop = keys.stop_for(name)
-        if self.args.dry_run:
+        if self.practice:
             print(f"whip: would send {stop}, {message!r}, Enter to {name or 'the focused window'}", flush=True)
-            return f"(dry run) {name}: {message}"
+            return f"(practice) {name}: {message}"
         if window:
             windows.switch_to(self.desk, window)
         self.keys.send(message, stop, lambda: window and windows.check_focus(self.desk, window))
@@ -183,8 +209,9 @@ def main():
                         "and sent there, chat apps included")
     crack = parser.add_argument_group("how to whip")
     crack.add_argument("-m", "--message", action="append", metavar="TEXT", help="say this instead; repeat for several")
-    crack.add_argument("--speed", type=float, default=core.CRACK_SPEED,
-                       help="tip speed needed to crack; higher is harder (default %(default).0f)")
+    crack.add_argument("--speed", type=float,
+                       help=f"tip speed needed to crack; higher is harder (default {core.CRACK_SPEED:.0f}, "
+                       "or what you chose in the tray menu)")
     crack.add_argument("--cooldown", type=float, default=core.COOLDOWN, metavar="SECONDS",
                        help="time between strikes (default %(default)s)")
     crack.add_argument("--quiet", action="store_true", help="no sound")

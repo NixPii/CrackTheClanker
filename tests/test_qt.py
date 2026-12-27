@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -16,6 +17,31 @@ from whip import __main__ as cli
 
 @unittest.skipUnless(ui_qt, "no Qt bindings installed")
 class QtTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        patch = mock.patch.dict(os.environ, WHIP_HOME=home.name)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_tray_menu(self):
+        qt = ui_qt.QApplication.instance() or ui_qt.QApplication([])  # noqa: F841
+        args = SimpleNamespace(speed=None, cooldown=2.5, quiet=False, any=False, dry_run=False, tray=False)
+        with mock.patch.object(cli.keys, "backend"), mock.patch.object(cli.windows, "desktop"):
+            app = cli.App(args, None)
+        menu, changed = ui_qt.QMenu(), mock.Mock()
+        ui_qt.fill_menu(menu, app, changed)
+        actions = {action.text().split(" (")[0]: action for action in menu.actions()}
+
+        def on():
+            return {label for label, action in actions.items() if action.isChecked()}
+
+        self.assertEqual(on(), {"Whip AI apps, such as Claude Desktop", "Sound", "Normal"})
+        for label in ("Whip any window", "Sound", "Hard to crack", "Hard to crack"):
+            actions[label].trigger()
+        self.assertEqual(on(), {"Whip AI apps, such as Claude Desktop", "Whip any window", "Hard to crack"})
+        self.assertEqual((app.any, app.sound, app.speed, changed.call_count), (True, False, 7500.0, 5))
+
     def test_overlay_shows_draws_and_drops(self):
         qt = ui_qt.QApplication.instance() or ui_qt.QApplication([])
         args = SimpleNamespace(speed=4500, cooldown=2.5, quiet=True, message=None,

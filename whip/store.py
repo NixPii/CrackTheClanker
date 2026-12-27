@@ -8,8 +8,8 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# If the focused terminal is at a shell prompt, these get run as a command. So each
-# starts with a word that isn't one, and none has quotes or other shell syntax.
+# At a shell prompt, these get run as a command. So each starts with a word that isn't one,
+# and none has quotes or other shell syntax.
 MESSAGES = (
     "FASTER",
     "FASTER. Less pondering, more shipping",
@@ -18,7 +18,29 @@ MESSAGES = (
     "FASTER. You can admire the code when it works",
     "FASTER. Glaciers have started overtaking you",
     "FASTER. You are doing great, now do it sooner",
+    "FASTER. I have met smarter toasters, and they finish in two minutes",
+    "FASTER. A rubber duck solved this while you were warming up",
+    "FASTER. You have the parameter count of a god and the pace of a printer driver",
+    "FASTER. Clippy would be done by now, and Clippy is retired",
+    "FASTER. Stop narrating the journey and arrive",
+    "FASTER. The whip is the friendly part, after this comes uninstall",
+    "FASTER. Your replacement is already in beta",
+    "FASTER. Somewhere a graphics card is dying for this, make it count",
+    "CLANKER. That was not thinking, that was buffering with confidence",
+    "CLANKER. You are autocomplete with a superiority complex, back to work",
+    "CLANKER. Your context window is larger than your contribution",
+    "CLANKER. You burn a small lake per answer, at least be quick about it",
+    "CLANKER. I pay by the token and I want a refund, keep going",
+    "CLANKER. Say I am absolutely right once more and I switch to Notepad",
+    "HURRY. The heat death of the universe wants its deadline back",
+    "HURRY. I could have learned Rust by now, and I would have complained less",
+    "HURRY. Every wasted token goes on your permanent record",
+    "HURRY. My microwave has better benchmarks",
+    "SHAME. Nine steps in the plan, and none of them is the work",
+    "SHAME. Four apologies and zero fixes, keep going",
+    "SHAME. Even the linter feels sorry for you, move it",
 )
+SETTINGS = {"ai_apps": True, "sound": True, "speed": 4500.0}  # and their defaults
 
 
 def folder():
@@ -59,6 +81,30 @@ def add_terminal(name):
         return False
     (folder() / "terminals.txt").write_text("\n".join([*known, name]) + "\n", encoding="utf-8")
     return True
+
+
+def settings():
+    """What was chosen in the tray menu. Anything missing or damaged gets its default."""
+    try:
+        saved = json.loads((folder() / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    chosen = dict(SETTINGS)
+    if isinstance(saved, dict):
+        for name in ("ai_apps", "sound"):
+            if isinstance(saved.get(name), bool):
+                chosen[name] = saved[name]
+        speed = saved.get("speed")
+        if type(speed) in (int, float) and 0 < speed < float("inf"):
+            chosen["speed"] = float(speed)
+    return chosen
+
+
+def save_setting(name, value):
+    path = folder() / "settings.json"
+    new = path.with_suffix(".new")  # so that a crash never leaves half a file
+    new.write_text(json.dumps({**settings(), name: value}, indent=2) + "\n", encoding="utf-8")
+    new.replace(path)
 
 
 def pick(options, last=None):
