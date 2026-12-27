@@ -3,8 +3,9 @@
 import ctypes
 import os
 import plistlib
+import sys
 import threading
-from ctypes import c_bool, c_char_p, c_double, c_int, c_int16, c_long, c_uint32, c_ulong, c_void_p
+from ctypes import c_bool, c_char_p, c_double, c_float, c_int, c_int16, c_long, c_uint32, c_ulong, c_void_p
 from functools import lru_cache
 
 
@@ -43,6 +44,8 @@ declare(services.CGPreflightPostEventAccess, c_bool)
 declare(services.AXIsProcessTrusted, c_bool)
 declare(services.AXIsProcessTrustedWithOptions, c_bool, c_void_p)
 declare(services.AXUIElementCreateApplication, Owned, c_int)
+declare(services.AXUIElementCreateSystemWide, Owned)
+declare(services.AXUIElementSetMessagingTimeout, c_int, c_void_p, c_float)
 declare(services.AXUIElementCopyAttributeValue, c_int, c_void_p, c_void_p, c_void_p)
 declare(services.AXUIElementSetAttributeValue, c_int, c_void_p, c_void_p, c_void_p)
 declare(services.AXUIElementPerformAction, c_int, c_void_p, c_void_p)
@@ -118,17 +121,20 @@ def front_pid():
     return message(app, b"processIdentifier", result=c_int)
 
 
-def attribute(element, name):
+def attribute(element, name, strict=False):
+    """An Accessibility attribute, or null. strict raises TimeoutError if the program is too busy to answer."""
     value = Owned()
-    services.AXUIElementCopyAttributeValue(element, string(name), ctypes.byref(value))
+    error = services.AXUIElementCopyAttributeValue(element, string(name), ctypes.byref(value))
+    if strict and error == -25204:  # kAXErrorCannotComplete
+        raise TimeoutError("the program does not answer")
     return value
 
 
-def frame(window):
+def frame(window, strict=False):
     """x, y, width and height of an Accessibility window, or None."""
     numbers = []
     for name, kind in (("AXPosition", 1), ("AXSize", 2)):  # kAXValueCGPointType, kAXValueCGSizeType
-        value, pair = attribute(window, name), (c_double * 2)()
+        value, pair = attribute(window, name, strict), (c_double * 2)()
         if not value or not services.AXValueGetValue(value, kind, pair):
             return None
         numbers += pair
@@ -136,8 +142,9 @@ def frame(window):
 
 
 def focused_frame(pid):
-    window = attribute(services.AXUIElementCreateApplication(pid), "AXFocusedWindow")
-    return frame(window) if window else None
+    """Where the focused window of a program is, or None. Raises TimeoutError if the program is too busy."""
+    window = attribute(services.AXUIElementCreateApplication(pid), "AXFocusedWindow", strict=True)
+    return frame(window, strict=True) if window else None
 
 
 def raise_window(pid, matches):
@@ -153,7 +160,18 @@ def raise_window(pid, matches):
     services.AXUIElementSetAttributeValue(app, string("AXFrontmost"), TRUE)
 
 
+# Don't wait the default 6 seconds for each answer. On the system-wide element, this counts for all.
+services.AXUIElementSetMessagingTimeout(services.AXUIElementCreateSystemWide(), 1.0)
+
 # whip's own windows
+
+if not getattr(sys, "frozen", False):
+    # Python counts as an ordinary program, which macOS puts in front when Qt starts. This makes it one
+    # without a Dock icon, like the packaged app, whose Info.plist says the same.
+    message(message(message(b"NSBundle", b"mainBundle"), b"infoDictionary"), b"setObject:forKey:",
+            string("1"), string("LSUIElement"), types=[c_void_p, c_void_p], result=None)
+front_at_start = front_pid()
+
 
 def hide_from_dock():
     message(message(b"NSApplication", b"sharedApplication"), b"setActivationPolicy:", 1, types=[c_long])

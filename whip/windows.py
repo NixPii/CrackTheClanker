@@ -313,7 +313,11 @@ class MacOS:
 
     def focused(self):
         pid = self.mac.front_pid()
-        frame = self.mac.focused_frame(pid)
+        try:
+            frame = self.mac.focused_frame(pid)
+        except TimeoutError:
+            # The program is too busy to say. The window server isn't: take the program's topmost window.
+            return next((w for w in self.windows() if w.id[0] == pid), None)
         return next((w for w in self.windows() if w.id[0] == pid and self._is_at(w, frame)), None)
 
     def focus(self, window):
@@ -337,9 +341,17 @@ def desktop():
 
 def check_focus(desk, window):
     """The program may have quit, or something else come to the front, since switch_to."""
-    now = desk.focused()
-    if not now or now.id != window.id:
-        raise OSError("another window came to the front, so whip stopped typing")
+    end = time.monotonic() + 0.5
+    while True:
+        now = desk.focused()
+        if now and now.id == window.id:
+            return
+        if time.monotonic() > end:
+            break
+        time.sleep(0.05)  # a busy program may not tell at once
+    if now:
+        raise OSError(f"{now.name} came to the front, so whip stopped typing")
+    raise OSError("can't tell which window is in front, so whip stopped typing")
 
 
 def switch_to(desk, window):

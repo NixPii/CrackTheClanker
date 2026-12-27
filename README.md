@@ -30,7 +30,7 @@ For everything else, see [Install](#install).
 | Linux, Wayland: GNOME | Tested, but it can't tell which window you hit; see [Desktops](#desktops) |
 | Linux, Wayland: Hyprland, KDE | Written, never run |
 | Windows | Tested on Windows Server 2025, with the terminals [below](#windows) |
-| macOS | Tested on macOS 15 on Intel, with Terminal; other versions and Apple silicon never run |
+| macOS | Tested on macOS 15 (Intel and Apple silicon) and 26 (Apple silicon), with the terminals [below](#macos) |
 
 Tried one of the "never run" ones? Please open an issue and say how it went.
 
@@ -146,7 +146,7 @@ version number.
 | Anything else | unpack `cracktheclanker-VERSION-linux.tar.gz`, then `sudo ./install.sh` |
 | Windows | unpack `cracktheclanker-VERSION-windows-x64.zip` and double-click `CrackTheClanker.exe`; nothing else to install |
 | macOS 14 or later | unpack `cracktheclanker-VERSION-macos-arm64.zip` (Apple silicon) or `-macos-x86_64.zip` (Intel), then see [macOS](#macos) |
-| Older macOS | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
+| Older macOS, never run | `pipx install git+https://github.com/NixPii/CrackTheClanker`; whip may take the focus when it starts |
 
 ### From source
 
@@ -223,6 +223,10 @@ After an update of whip, remove it from the list and add it again.
 
 The command is `/Applications/CrackTheClanker.app/Contents/MacOS/whip`. Started from a terminal, it is
 the terminal that needs the permission. whip doesn't read your screen and never asks to record it.
+
+Tested by really whipping them on Apple silicon: Terminal, iTerm2, Ghostty, WezTerm and Alacritty.
+On Intel: Terminal, WezTerm and Hyper; iTerm2, Ghostty and Alacritty got Ctrl+C, but not the message.
+Rio got nothing on either. kitty and Tabby are untested.
 
 To build it yourself, with Python 3.13:
 
