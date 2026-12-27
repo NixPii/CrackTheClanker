@@ -6,7 +6,7 @@ Your terminal agent has been "thinking" for four minutes. You have a whip. It is
 - **AI apps:** Claude Desktop can be whipped, too. See [AI apps](https://github.com/NixPii/CrackTheClanker#ai-apps) for what was tested.
 - **macOS:** the first download for Macs, Apple silicon and Intel.
 - **21 new messages.** Some of them hurt.
-- **Safer:** if another window comes to the front, whip stops typing instead of telling your group chat to go FASTER.
+- **Safer:** if another window comes to the front, whip doesn't press Enter, so your group chat won't be told to go FASTER.
 - **Windows:** switching windows works more often, a PC without sound can whip, and invisible overlays no longer get in the way.
 
 **What it does**
