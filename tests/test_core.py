@@ -3,6 +3,8 @@ import os
 import re
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -217,10 +219,41 @@ class AimTest(unittest.TestCase):
     def test_whips_ai_apps_with_escape(self):
         claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
         app = self.app([claude], message=["FASTER"], dry_run=False)
-        app.last_message, app.keys = None, mock.Mock()
+        app.last_message, app.keys, app.stopped = None, mock.Mock(), False
         with mock.patch.object(windows, "switch_to"), mock.patch.object(store, "log_strike"):
             app._strike((5, 5), (5, 5))
         app.keys.send.assert_called_once_with("FASTER", "escape escape shift+f6", mock.ANY)
+
+    def test_quitting_waits_for_the_keys_but_types_no_further(self):
+        from whip import __main__ as cli, core
+
+        app = self.app([windows.Window(1, "xterm", 0, 0, 100, 100)], message=["FASTER"])
+        app.whip, app.busy, app.sound = core.Whip(), threading.Lock(), False
+        app.last_message, app.stopped, events, down = None, False, [], threading.Event()
+
+        def send(text, stop, check):
+            events.append("down")
+            down.set()
+            time.sleep(0.2)
+            events.append("up")
+            check()
+            events.append(text)
+
+        def run_ui(app):
+            with mock.patch.object(app.whip, "update", return_value=True):
+                app.frame(5, 5, 0, 1000)
+            down.wait(5)
+
+        app.keys = mock.Mock(send=send)
+        others = set(threading.enumerate())
+        with mock.patch.object(cli, "App", return_value=app), mock.patch.object(cli, "run_ui", run_ui), mock.patch.object(
+                cli.socket, "socket"), mock.patch.object(sys, "argv", ["whip", "--foreground"]), mock.patch.object(
+                windows, "switch_to"), mock.patch.object(sys, "stderr"):
+            cli.main()
+            strike, = set(threading.enumerate()) - others
+            self.assertFalse(strike.daemon)  # so Python waits for it
+            strike.join()
+        self.assertEqual(events, ["down", "up"])
 
     def test_whips_what_was_hit_not_what_is_focused(self):
         ghostty = windows.Window(1, "com.mitchellh.ghostty", 0, 0, 100, 100)

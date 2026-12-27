@@ -29,6 +29,7 @@ class App:
         self.native = lambda x, y: (x, y)  # overlay to desktop coordinates; Qt replaces this
         self.busy = threading.Lock()
         self.out = False
+        self.stopped = False
         self.last_message = None
         self.ui = None
 
@@ -94,7 +95,8 @@ class App:
 
     def frame(self, x, y, elapsed, floor):
         if self.whip.update(x, y, elapsed):
-            threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y)), daemon=True).start()
+            # No daemon: whip must not quit between pressing a key and letting go of it.
+            threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y))).start()
             if self.sound:
                 try:
                     sound.play(random.choice(self.sounds))
@@ -137,6 +139,13 @@ class App:
             return "Whipping AI apps is switched off in the tray menu"
         return f"{under[0].name or 'That'} is not a terminal" + (" or AI app" if self.ai_apps else "")
 
+    def _check(self, window):
+        """Raise an error if whip should type no further."""
+        if self.stopped:
+            raise OSError("whip was stopped")
+        if window:
+            windows.check_focus(self.desk, window)
+
     def _strike(self, tip, hand):
         window = self._aim(tip, hand)
         if isinstance(window, str):
@@ -151,7 +160,7 @@ class App:
             return f"(practice) {name}: {message}"
         if window:
             windows.switch_to(self.desk, window)
-        self.keys.send(message, stop, lambda: window and windows.check_focus(self.desk, window))
+        self.keys.send(message, stop, lambda: self._check(window))
         store.log_strike(message, name)
         return message
 
@@ -256,10 +265,14 @@ def main():
             control.close()  # the new process opens its own
         detach.detach()
 
+    app = App(args, control)
     try:
-        run_ui(App(args, control))
+        run_ui(app)
     except KeyboardInterrupt:
         pass
+    finally:
+        app.stopped = True
+        control.close()  # a strike may still be ending, and a new whip can already start
 
 
 if __name__ == "__main__":
