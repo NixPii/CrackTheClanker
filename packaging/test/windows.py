@@ -86,6 +86,13 @@ def test(whip, name, command):
     try:
         target, log, pid = launch(name, command, 10)
         pids += [pid, desk._pid(target.id)]
+        # Type something, as everybody has before whipping. Tabby sends Ctrl+C twice if it is the
+        # first key ever pressed there.
+        windows.switch_to(desk, target)
+        keyboard = keys.Windows()
+        for key in (0x58, 0x08):  # x, Backspace
+            keyboard._tap(key, hold=0.03)
+            time.sleep(0.1)
         # The neighbour has the focus, so whip has to switch.
         desk.focus(neighbour)
         time.sleep(0.5)
