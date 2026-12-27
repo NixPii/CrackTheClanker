@@ -252,18 +252,23 @@ class Windows:
             self.kernel32.CloseHandle(handle)
         return f"{cls.value} {os.path.basename(path.value)}"
 
+    def _frame(self, hwnd):
+        """The visible part of a window. GetWindowRect adds borders that reach over the neighbours."""
+        rect = self.w.RECT()
+        if self.dwmapi.DwmGetWindowAttribute(hwnd, 9, self.c.byref(rect), self.c.sizeof(rect)):  # it failed
+            self.user32.GetWindowRect(hwnd, self.c.byref(rect))
+        return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
     def windows(self):
         found = []
 
         def each(hwnd, _):  # called topmost first
-            cloaked, rect = self.w.DWORD(), self.w.RECT()
+            cloaked = self.w.DWORD()
             self.dwmapi.DwmGetWindowAttribute(hwnd, 14, self.c.byref(cloaked), 4)
             click_through = self.user32.GetWindowLongW(hwnd, -20) & 0x20  # such as a graphics driver's overlay
             if (self.user32.IsWindowVisible(hwnd) and not self.user32.IsIconic(hwnd) and not cloaked.value
-                    and not click_through and self._pid(hwnd) != os.getpid()
-                    and self.user32.GetWindowRect(hwnd, self.c.byref(rect)) and rect.right > rect.left):
-                found.append(Window(hwnd, self._name(hwnd), rect.left, rect.top,
-                                    rect.right - rect.left, rect.bottom - rect.top))
+                    and not click_through and self._pid(hwnd) != os.getpid()):
+                found.append(Window(hwnd, self._name(hwnd), *self._frame(hwnd)))
             return True
 
         self.user32.EnumWindows(self.callback(each), 0)
