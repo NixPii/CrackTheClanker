@@ -8,7 +8,7 @@ section: utils
 maintainer: nixpii <nixpii@localhost>
 description: |
   Crack a whip at your terminal.
-  A whip follows your mouse. Crack it and the focused terminal gets Ctrl+C
+  A whip follows your mouse. Crack it and the terminal it hits gets Ctrl+C
   and some encouragement.
 license: MIT
 contents:
