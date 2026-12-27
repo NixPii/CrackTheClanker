@@ -228,7 +228,6 @@ class Windows:
         self.user32.SetForegroundWindow.argtypes = [hwnd]
         self.user32.IsWindowVisible.argtypes = self.user32.IsIconic.argtypes = [hwnd]
         self.user32.GetWindowLongW.argtypes = [hwnd, ctypes.c_int]
-        self.user32.AttachThreadInput.argtypes = [dword, dword, wintypes.BOOL]
         self.callback = ctypes.WINFUNCTYPE(wintypes.BOOL, hwnd, wintypes.LPARAM)
         self.user32.EnumWindows.argtypes = [self.callback, wintypes.LPARAM]
         self.dwmapi.DwmGetWindowAttribute.argtypes = [hwnd, dword, ctypes.c_void_p, dword]
@@ -275,16 +274,10 @@ class Windows:
         return Window(hwnd, self._name(hwnd)) if hwnd else None
 
     def focus(self, window):
-        # Windows only lets some programs do this: the one that made the last input event, so
-        # make an empty one, and the thread that has the input focus.
+        # Windows only lets some programs do this, such as the one that made the last input event,
+        # so make an empty one. Don't use AttachThreadInput: it waits for a front program that hangs.
         self.user32.mouse_event(1, 0, 0, 0, 0)
-        mine = self.kernel32.GetCurrentThreadId()
-        front = self.user32.GetWindowThreadProcessId(self.user32.GetForegroundWindow(), None)
-        self.user32.AttachThreadInput(mine, front, True)
-        try:
-            self.user32.SetForegroundWindow(window.id)
-        finally:
-            self.user32.AttachThreadInput(mine, front, False)
+        self.user32.SetForegroundWindow(window.id)
 
 
 class MacOS:
