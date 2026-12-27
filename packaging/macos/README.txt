@@ -24,7 +24,8 @@ CrackTheClanker for macOS
 
 Flick the mouse hard to crack the whip over a terminal. That terminal gets
 Ctrl+C, then FASTER and Enter. Click to drop the whip. Open the app again to
-take it out again. To quit, use its icon in the menu bar.
+take it out again. Its icon in the menu bar has the settings, such as whipping
+any window instead of only terminals, and quits it.
 
 After an update, macOS may ignore the permission although it looks switched on.
 Remove CrackTheClanker from that list with the - button and add it again.

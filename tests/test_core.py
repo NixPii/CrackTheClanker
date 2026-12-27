@@ -225,6 +225,22 @@ class AimTest(unittest.TestCase):
         app = self.app([windows.Window(3, "firefox", 0, 0, 50, 50), windows.Window(1, "kitty", 0, 0, 100, 100)])
         self.assertIn("firefox", app._aim((10, 10), (10, 10)))
 
+    def test_says_when_any_window_counts(self):
+        from whip import core
+
+        app = self.app([])
+        app.whip, app.out, app.ui = core.Whip(), False, mock.Mock()
+        app.any = True
+        app.toggle()
+        app.whip.update(100, 100, 0.1)
+        self.assertEqual([label[0] for label in app.whip.labels()], ["whips ANY window"])
+        app.toggle()
+        self.assertEqual(app.whip.labels(), [])
+        app.any = False
+        app.toggle()
+        app.whip.update(100, 100, 0.1)
+        self.assertEqual(app.whip.labels(), [])
+
     def test_ai_apps_can_be_switched_off(self):
         claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
         app = self.app([claude])

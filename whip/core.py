@@ -30,6 +30,7 @@ class Whip:
         self.crack_at = (0.0, 0.0)
         self.power = 1.0
         self.notice = ""
+        self.banner = ""  # shown above the hand all the time
         self.put_away()
 
     def put_away(self):
@@ -168,6 +169,9 @@ class Whip:
         if self.notice and self.since_crack < shown:
             fade = min(1.0, (shown - self.since_crack) * 3)
             out.append((self.notice, x, y + 60, 18, (1.0, 1.0, 1.0, fade)))
+        if self.banner and self.points and not self.dropped:
+            x, y = self.points[0]
+            out.append((self.banner, x, y - 24, 15, (*GOLD, 0.9)))
         return out
 
 
