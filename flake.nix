@@ -11,7 +11,7 @@
       # qt adds the front end for X11 and GNOME, at the cost of a much bigger closure.
       build = pkgs: qt: pkgs.python3Packages.buildPythonApplication {
         pname = "cracktheclanker";
-        version = "0.7.1";
+        version = "1.0.0";
         pyproject = true;
         src = self;
         build-system = [ pkgs.python3Packages.setuptools ];
