@@ -10,14 +10,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check that the tag matches the version
         run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
       - run: make check
       - uses: cachix/install-nix-action@v31
       - run: nix shell --inputs-from . nixpkgs#nfpm nixpkgs#xbps -c make packages
       - run: ls dist/*.xbps dist/*.deb dist/*.apk && cd dist && sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-linux
           path: dist/
@@ -25,15 +25,15 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: python -m pip install pyinstaller .
       - run: python packaging/windows/build.py
       - name: Whip a real console with the finished program
         run: python packaging/test/windows.py (Get-Item build/windows/cracktheclanker-*/whip.exe)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-windows
           path: dist/*.zip
@@ -71,8 +71,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: dist-[lw]*  # Linux and Windows
           merge-multiple: true
@@ -82,7 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   # On its own, because GitHub sometimes has no Mac to spare, and that shouldn't hold up the rest.
-  # If it failed, run it again from the Actions page: it adds what is missing to the release.
+  # When a Mac turns up later (see retry.yml), this runs again and adds what was missing.
   publish-macos:
     needs: [publish, macos]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}

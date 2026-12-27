@@ -1,0 +1,29 @@
+# GitHub sometimes has no Mac to spare. It then cancels the job after 15 minutes, without
+# running anything, and the whole run counts as failed. This starts such jobs again.
+name: retry
+on:
+  workflow_run:
+    workflows: [test, release, macos]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  retry:
+    if: ${{ contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 4 }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          for job in $jobs; do
+            if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+              echo "Job $job never got a machine: starting it again"
+              gh run rerun "$RUN" --failed || gh run rerun --job "$job"
+              exit
+            fi
+          done
+          echo "Every failed job did run, so trying again wouldn't help"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
