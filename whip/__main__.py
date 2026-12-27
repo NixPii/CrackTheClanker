@@ -28,7 +28,7 @@ class App:
         self.whip = core.Whip(args.speed or saved["speed"], args.cooldown)
         self.keys = keys.backend()
         self.desk = windows.desktop()
-        self.native = lambda x, y: (x, y)  # overlay to desktop coordinates; Qt replaces this
+        self.native = lambda x, y: (x, y)  # overlay to desktop coordinates, or None; Qt replaces this
         self.busy = threading.Lock()
         self.out = False
         self.stopped = False
@@ -128,7 +128,8 @@ class App:
         found = self.desk.windows()
         if found:
             # What the tip hit counts. If whip leaves that alone, what the hand is over does.
-            under = [w for w in (windows.hit(found, *self.native(*tip)), windows.hit(found, *self.native(*hand))) if w]
+            spots = [spot for spot in (self.native(*tip), self.native(*hand)) if spot]
+            under = [w for w in (windows.hit(found, *spot) for spot in spots) if w]
         else:  # no positions, as on older niri versions
             under = [w for w in (self.desk.focused(),) if w]
         added = store.terminals()
