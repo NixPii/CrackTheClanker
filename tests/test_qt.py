@@ -36,11 +36,12 @@ class QtTest(unittest.TestCase):
         def on():
             return {label for label, action in actions.items() if action.isChecked()}
 
-        self.assertEqual(on(), {"Whip AI apps, such as Claude Desktop", "Sound", "Normal"})
-        for label in ("Whip any window", "Sound", "Hard to crack", "Hard to crack"):
+        self.assertEqual(on(), {"Sound", "Normal"})
+        for label in ("Whip AI apps, such as Claude Desktop", "Whip any window", "Sound", "Hard to crack",
+                      "Hard to crack"):
             actions[label].trigger()
         self.assertEqual(on(), {"Whip AI apps, such as Claude Desktop", "Whip any window", "Hard to crack"})
-        self.assertEqual((app.any, app.sound, app.speed, changed.call_count), (True, False, 7500.0, 5))
+        self.assertEqual((app.any, app.sound, app.speed, changed.call_count), (True, False, 7500.0, 6))
 
     def test_overlay_shows_draws_and_drops(self):
         qt = ui_qt.QApplication.instance() or ui_qt.QApplication([])
