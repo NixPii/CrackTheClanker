@@ -146,7 +146,7 @@ version number.
 | Anything else | unpack `cracktheclanker-VERSION-linux.tar.gz`, then `sudo ./install.sh` |
 | Windows | unpack `cracktheclanker-VERSION-windows-x64.zip` and double-click `CrackTheClanker.exe`; nothing else to install |
 | macOS 14 or later | unpack `cracktheclanker-VERSION-macos-arm64.zip` (Apple silicon) or `-macos-x86_64.zip` (Intel), then see [macOS](#macos) |
-| Older macOS, never run | `pipx install git+https://github.com/NixPii/CrackTheClanker`; whip may take the focus when it starts |
+| Older macOS, never run | `pipx install git+https://github.com/NixPii/CrackTheClanker` |
 
 ### From source
 
@@ -224,9 +224,9 @@ After an update of whip, remove it from the list and add it again.
 The command is `/Applications/CrackTheClanker.app/Contents/MacOS/whip`. Started from a terminal, it is
 the terminal that needs the permission. whip doesn't read your screen and never asks to record it.
 
-Tested by really whipping them on Apple silicon: Terminal, iTerm2, Ghostty, WezTerm and Alacritty.
-On Intel: Terminal, WezTerm and Hyper; iTerm2, Ghostty and Alacritty got Ctrl+C, but not the message.
-Rio got nothing on either. kitty and Tabby are untested.
+Tested by really whipping them, on Apple silicon and Intel: Terminal, iTerm2, Ghostty, WezTerm and
+Alacritty, and on Intel also Hyper. Tabby gets Ctrl+C twice if nothing was typed in it before, then the
+message. Rio gets nothing yet. kitty is untested.
 
 To build it yourself, with Python 3.13:
 
