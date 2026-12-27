@@ -22,6 +22,7 @@ import time
 import traceback
 from ctypes import c_bool, c_double, c_long, c_uint32, c_ulong, c_void_p
 from pathlib import Path
+from unittest import mock
 
 if not os.environ.get("CI"):
     sys.exit("This moves the mouse and types. Set CI=1 if nobody is using this Mac.")
@@ -100,9 +101,8 @@ def front_by_tool():
 
 
 def front():
-    pid = front_by_tool()
-    frame = mac.focused_frame(pid)
-    return next((w for w in desk.windows() if w.id[0] == pid and desk._is_at(w, frame)), None)
+    with mock.patch.object(mac, "front_pid", front_by_tool):
+        return desk.focused()
 
 
 def is_front(window):
@@ -112,7 +112,7 @@ def is_front(window):
 
 def describe_front():
     pid = front_by_tool()
-    return f"{mac.bundle_id(pid) or pid} with {front() or mac.focused_frame(pid)}"
+    return f"{mac.bundle_id(pid) or pid} with {front()}"
 
 
 def watch_focus(seconds):
@@ -189,15 +189,15 @@ def ax_window(window):
     raise RuntimeError(f"no Accessibility window for {window}")
 
 
-def press_ok(window):
+def press_run(window):
     """Some terminals first ask whether to run the program."""
     try:
         element, _list = ax_window(window)
     except RuntimeError:
         return
     for role, text, button in contents(element):
-        if role == "AXButton" and text.strip() == "OK":
-            say(f"     pressing OK in {words_in(window)}")
+        if role == "AXButton" and text.strip() in ("OK", "Run"):
+            say(f"     pressing {text.strip()} in {words_in(window)}")
             mac.services.AXUIElementPerformAction(button, mac.string("AXPress"))
             return
 
@@ -225,12 +225,12 @@ def launch(name, command, left):
     def ready():
         for w in new():
             if "ready" not in read(log) and keys.is_terminal(w.name):
-                press_ok(w)
+                press_run(w)
         return "ready" in read(log) and new()
 
     if "{victim}" not in command and wait(new, 30):
         pause(12)  # for the shell in it
-        press_ok(new()[0])
+        press_run(new()[0])
         desk.focus(new()[0])
         pause(1)
         say(f"     typing the command into {describe_front()}")
@@ -311,7 +311,8 @@ def crack(home, middle):
     """Swing until something happened: slow machines draw too few frames for a crack each time."""
     for tries in range(1, 5):
         swing(middle)
-        if read(home / "log.jsonl") or any("whip:" in line for line in read(home / "whip.log")):
+        # A strike takes a while on a slow machine. Another swing now would be another strike.
+        if wait(lambda: read(home / "log.jsonl") or any("whip:" in line for line in read(home / "whip.log")), 8):
             break
     say(f"     swung {tries} times; whip.log {read(home / 'whip.log')}, log.jsonl {read(home / 'log.jsonl')}")
 
@@ -388,6 +389,7 @@ def terminal(whip, name, command):
         under = windows.hit(desk.windows(), middle, 200)
         check(f"{name}: nothing covers it", under and under.id == target.id, under)
 
+        held = front()  # some terminals insist on being in front
         _, tty = pty.openpty()  # as if started in a terminal, so that it goes to the background
         clock = time.monotonic()
         with open(evidence / f"{name}-whip.txt", "w") as out:
@@ -400,11 +402,13 @@ def terminal(whip, name, command):
             (w["kCGWindowBounds"]["Width"], w["kCGWindowBounds"]["Height"]) == screen() for w in shown),
             [(w["kCGWindowOwnerName"], w["kCGWindowBounds"]) for w in shown])
         seen = watch_focus(3)
-        check(f"{name}: the overlay leaves the focus alone", is_front(neighbour), seen)
+        now = front()
+        check(f"{name}: the overlay leaves the focus alone", now and held and now.id == held.id, seen)
         after = brown(screenshot(name + "-1-out"), middle)
         check(f"{name}: the whip is drawn", after > before + 200, f"{before} brown pixels before, {after} after")
 
         crack(home, middle)
+        wait(lambda: read(log) == WANT, 15)
         screenshot(name + "-2-cracked")
         got, other = read(log), read(neighbour_log)
         check(f"{name}: gets Ctrl+C and the message", got == WANT, got)
@@ -489,6 +493,8 @@ def crashes():
             thread = crash["threads"][crash.get("faultingThread", 0)]
             say(f"crash {crash.get('procName')}: {crash.get('exception')} {crash.get('termination')} {crash.get('asi')}\n     "
                 + " < ".join(frame.get("symbol", "?") for frame in thread["frames"][:15]))
+            if crash.get("procName") in ("whip", "Python"):
+                check("whip does not crash", False, path.name)
         except (ValueError, KeyError, IndexError, TypeError) as error:
             say(f"crash {path.name}, unreadable: {error!r}")
 

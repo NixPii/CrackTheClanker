@@ -304,6 +304,15 @@ class StopTest(unittest.TestCase):
             self.assertEqual([call.args for call in keyboard.tap.call_args_list], [(wl_keyboard.KEY_C, wl_keyboard.CTRL)])
             self.assertEqual({call.args[0] for call in win._key.call_args_list}, {0x11, 0x43})  # Ctrl and C
 
+    def test_focus_may_be_unknown_for_a_moment(self):
+        whipped, other = windows.Window(1, "xterm"), windows.Window(2, "firefox")
+        with mock.patch.object(windows.time, "sleep"):
+            windows.check_focus(mock.Mock(focused=mock.Mock(side_effect=[None, None, whipped])), whipped)
+            with self.assertRaisesRegex(OSError, "firefox"):
+                windows.check_focus(mock.Mock(focused=mock.Mock(return_value=other)), whipped)
+            with self.assertRaisesRegex(OSError, "can't tell"):
+                windows.check_focus(mock.Mock(focused=mock.Mock(return_value=None)), whipped)
+
     def test_no_enter_if_the_focus_moves_while_typing(self):
         check = mock.Mock(side_effect=[None, OSError])
         with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"), self.assertRaises(OSError):
@@ -405,6 +414,9 @@ class MacWindowsTest(unittest.TestCase):
         self.assertEqual(self.desk(1, [200, 0, 100, 100]).focused().id, (1, 11))
         self.assertEqual(self.desk(2, [0, 0, 100, 100]).focused().id, (2, 12))
         self.assertIsNone(self.desk(1, None).focused())
+        busy = self.desk(1, None)
+        busy.mac.focused_frame = mock.Mock(side_effect=TimeoutError)
+        self.assertEqual(busy.focused().id, (1, 10))  # the topmost of that program
         desk = self.desk(1, None)
         desk.focus(desk.windows()[1])
         self.assertEqual(self.raised, [(1, True, False)])

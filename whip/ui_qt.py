@@ -67,7 +67,7 @@ class Overlay:
         if sys.platform != "darwin":
             app.native = self._native
         else:
-            self.front = mac.front_pid()
+            self.front = mac.front_at_start
         self.windows = []
         self.clock = QElapsedTimer()
         self.timer = QTimer()
@@ -180,3 +180,8 @@ def run(app):
     qt.exec()
     overlay.hide()
     tray.hide()
+    if sys.platform == "darwin":
+        # PySide crashes there while it takes the tray icon apart, and macOS would tell the user.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
