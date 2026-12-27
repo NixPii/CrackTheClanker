@@ -61,7 +61,7 @@ def launch(name, command, left):
     user32.ShowWindow(ctypes.c_void_p(window.id), 1)
     user32.SetWindowPos(ctypes.c_void_p(window.id), None, left, 40, 480, 420, 0x14)
     time.sleep(1)
-    return window, log, process.pid
+    return next(w for w in desk.windows() if w.id == window.id), log, process.pid  # where it is now
 
 
 def close(*pids):
