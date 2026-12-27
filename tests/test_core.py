@@ -270,7 +270,8 @@ class AimTest(unittest.TestCase):
         others = set(threading.enumerate())
         with mock.patch.object(cli, "App", return_value=app), mock.patch.object(cli, "run_ui", run_ui), mock.patch.object(
                 cli.socket, "socket"), mock.patch.object(sys, "argv", ["whip", "--foreground"]), mock.patch.object(
-                windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(sys, "stderr"):
+                windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(
+                store, "folder", return_value="nowhere"), mock.patch.object(sys, "stderr"):
             cli.main()
             strike, = set(threading.enumerate()) - others
             self.assertFalse(strike.daemon)  # so Python waits for it
