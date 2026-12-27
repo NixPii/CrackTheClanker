@@ -381,7 +381,7 @@ class StopTest(unittest.TestCase):
             desk.focused.return_value = focused
             keyboard, win = mock.MagicMock(), keys.Windows.__new__(keys.Windows)
             keyboard.__enter__.return_value = keyboard
-            win._key = mock.Mock()
+            win._key, win._check_allowed = mock.Mock(), mock.Mock()
             with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"), mock.patch.object(
                     wl_keyboard, "Keyboard", return_value=keyboard):
                 for backend in (keys.X11(), keys.Wayland(), win):
@@ -421,10 +421,27 @@ class StopTest(unittest.TestCase):
 
     def test_windows_lets_go_of_shift(self):
         win = keys.Windows.__new__(keys.Windows)
-        win._key, win._tap = mock.Mock(), mock.Mock(side_effect=OSError)
+        win._check_allowed, win._key, win._tap = mock.Mock(), mock.Mock(), mock.Mock(side_effect=OSError)
         with mock.patch.object(keys.time, "sleep"), self.assertRaises(OSError):
             win.send("FASTER", "shift+f6")
         self.assertEqual(win._key.call_args_list, [mock.call(0x10), mock.call(0x10, flags=2)])
+
+    def test_windows_says_when_a_terminal_runs_as_administrator(self):
+        from whip import core
+        from whip.__main__ import App
+
+        for posted, error, allowed in ((1, 0, True), (0, 5, False), (0, 1400, True)):  # 1400: the window is gone
+            win = keys.Windows.__new__(keys.Windows)
+            win.user32, win.ctypes, win._key = mock.Mock(), mock.Mock(), mock.Mock()
+            win.user32.PostMessageW.return_value, win.ctypes.get_last_error.return_value = posted, error
+            app = App.__new__(App)
+            app.whip, app.busy, app.keys, app.desk = core.Whip(), threading.Lock(), win, None
+            app.args, app.any, app.practice, app.stopped, app.last_message = mock.Mock(message=["HI"]), True, False, False, None
+            with mock.patch.object(keys.time, "sleep"), mock.patch.object(store, "log_strike") as log, mock.patch.object(
+                    sys, "stderr"):
+                app.strike((5, 5), (5, 5))
+            self.assertEqual((win._key.called, log.called), (allowed, allowed))
+            self.assertEqual(app.whip.notice, "HI" if allowed else "That runs as administrator, so it ignores whip")
 
     def test_wayland(self):
         keyboard = mock.MagicMock()

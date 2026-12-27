@@ -93,6 +93,8 @@ class Windows(Backend):
 
         self.ctypes, self.wintypes = ctypes, wintypes
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self.user32.GetForegroundWindow.restype = wintypes.HWND
+        self.user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 
         class KEYBDINPUT(ctypes.Structure):
             _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
@@ -111,12 +113,19 @@ class Windows(Backend):
 
         self.INPUT, self.KEYBDINPUT, self.UNION = INPUT, KEYBDINPUT, UNION
 
+    def _check_allowed(self):
+        """Windows drops keys for a program with more rights, without an error. Messages do get one."""
+        front = self.user32.GetForegroundWindow()
+        harmless = self.user32.RegisterWindowMessageW("whip")  # no program knows it
+        if front and not self.user32.PostMessageW(front, harmless, 0, 0) and self.ctypes.get_last_error() == 5:
+            raise OSError("That runs as administrator, so it ignores whip")
+
     def _key(self, vk=0, scan=0, flags=0):
         if vk:
             scan = self.user32.MapVirtualKeyW(vk, 0)
         event = self.INPUT(1, self.UNION(ki=self.KEYBDINPUT(vk, scan, flags, 0, 0)))
         if self.user32.SendInput(1, self.ctypes.byref(event), self.ctypes.sizeof(event)) != 1:
-            raise OSError("SendInput was blocked (is the terminal running as administrator?)")
+            raise OSError("SendInput was blocked")
 
     def _tap(self, vk=0, scan=0, flags=0, hold=0.0):
         self._key(vk, scan, flags)
@@ -124,6 +133,7 @@ class Windows(Backend):
         self._key(vk, scan, flags | 2)  # KEYEVENTF_KEYUP
 
     def send(self, text, stop="ctrl+c", check=lambda: None):
+        self._check_allowed()
         # Some terminals (ConEmu, Tabby) miss keys that are pressed for no time at all.
         for key, pause in stop_keys(stop):
             if key == "escape":
