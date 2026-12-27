@@ -14,6 +14,7 @@ TERMINALS = (
     "ptyxis", "xterm", "urxvt", "tilix", "terminator", "st-256color", "terminal",
     "iterm", "windowsterminal", "consolewindowclass", "conhost", "cmd.exe",
     "powershell", "pwsh", "mintty", "tabby", "conemu", "virtualconsoleclass",
+    "org.gnome.console", "kgx", "yakuake", "guake", "cosmicterm",
     "cmder", "putty", "termius", "waveterm", "securecrt", "xshell",
 )
 WHOLE_NAMES = ("rio", "st", "foot", "footclient", "hyper", "warp")  # too common inside other names

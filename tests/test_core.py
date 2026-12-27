@@ -167,7 +167,8 @@ class StoreTest(unittest.TestCase):
                      "PuTTY putty.exe", "Window Class warp.exe", "ConsoleWindowClass claude.exe", "vcxsrv MobaXterm.exe",
                      "Terminal com.apple.Terminal", "iTerm2 com.googlecode.iterm2", "Warp dev.warp.Warp-Stable",
                      "dev.warp.Warp", "footclient", "org.codeberg.dnkl.foot", "xterm UXTerm", "qterminal",
-                     "org.gnome.Ptyxis", "gnome-terminal-server Gnome-terminal", "urxvt URxvt"):
+                     "org.gnome.Ptyxis", "gnome-terminal-server Gnome-terminal", "urxvt URxvt",
+                     "org.gnome.Console", "org.kde.yakuake", "guake Guake", "com.system76.CosmicTerm"):
             self.assertTrue(keys.is_terminal(name), name)
         for name in ("Chrome_WidgetWin_1 Discord.exe", "Chrome_WidgetWin_1 Code.exe", "vguiPopupWindow steam.exe",
                      "CabinetWClass explorer.exe", "RiotWindowClass Riot Client.exe", "Notepad Notepad.exe",
