@@ -174,6 +174,13 @@ def float_above_all(view):
     message(window, b"setIgnoresMouseEvents:", False, types=[c_bool], result=None)  # get clicks where transparent
 
 
+def give_focus_back(pid):
+    """Starting whip should not take the focus from the program in front, but if it did, undo that."""
+    if front_pid() == os.getpid() != pid:
+        print("whip took the focus, and gives it back", flush=True)
+        raise_window(pid, lambda frame: False)
+
+
 def on_reopen(action):
     """Call action when the app is opened while it is running: macOS then starts no second one."""
     def handler(*_):
