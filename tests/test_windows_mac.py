@@ -40,6 +40,9 @@ class WindowsTest(unittest.TestCase):
         self.assertEqual([windows.hit(found, x, 300).id for x in (-640, -1, 0, 6, 639)], [1, 1, 2, 2, 2])
         self.assertIsNone(windows.hit(found, 641, 300))
 
+    def test_windows_without_a_size_are_left_out(self):
+        self.assertEqual([w.id for w in self.desk({1: (5, 5, 5, 5), 2: (0, 0, 10, 10)}).windows()], [2])
+
     def test_without_the_visible_frame_the_whole_one_counts(self):
         [window] = self.desk({1: (100, 0, 200, 50)}, dwm_works=False).windows()
         self.assertEqual((window.x, window.y, window.width, window.height), (93, 0, 114, 57))

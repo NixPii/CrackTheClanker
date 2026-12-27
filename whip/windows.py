@@ -268,7 +268,9 @@ class Windows:
             click_through = self.user32.GetWindowLongW(hwnd, -20) & 0x20  # such as a graphics driver's overlay
             if (self.user32.IsWindowVisible(hwnd) and not self.user32.IsIconic(hwnd) and not cloaked.value
                     and not click_through and self._pid(hwnd) != os.getpid()):
-                found.append(Window(hwnd, self._name(hwnd), *self._frame(hwnd)))
+                x, y, width, height = self._frame(hwnd)
+                if width > 0:
+                    found.append(Window(hwnd, self._name(hwnd), x, y, width, height))
             return True
 
         self.user32.EnumWindows(self.callback(each), 0)
