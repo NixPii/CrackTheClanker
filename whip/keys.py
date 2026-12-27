@@ -156,8 +156,10 @@ class X11(Backend):
             check()
         # For letters the layout lacks, xdotool changes a key for a moment. A busy terminal
         # looks at it too late and drops the letter, so give it more than the usual 12 ms.
-        run("xdotool", "type", "--clearmodifiers", "--delay", "12" if text.isascii() else "40", "--", text)
-        check()
+        delay = "12" if text.isascii() else "40"
+        for i in range(0, len(text), 50):  # in parts, because run() stops a program after 5 seconds
+            run("xdotool", "type", "--clearmodifiers", "--delay", delay, "--", text[i:i + 50])
+            check()
         run("xdotool", "key", "Return")
 
 

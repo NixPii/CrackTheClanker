@@ -338,6 +338,14 @@ class StopTest(unittest.TestCase):
             keys.X11().send("FASTER", "shift+f6 escape")
         self.assertEqual([call.args[-1] for call in run.call_args_list], ["shift+F6", "Escape", "FASTER", "Return"])
 
+    def test_x11_types_long_messages_in_parts(self):
+        text = "Gyorsabban! é ő ű ß ж 100% " * 10
+        with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"):
+            keys.X11().send(text, None)
+        *parts, enter = [call.args[-1] for call in run.call_args_list]
+        self.assertEqual(("".join(parts), enter), (text, "Return"))
+        self.assertLessEqual(max(map(len, parts)), 50)  # run() gives each 5 seconds
+
     def test_windows_lets_go_of_shift(self):
         win = keys.Windows.__new__(keys.Windows)
         win._key, win._tap = mock.Mock(), mock.Mock(side_effect=OSError)
