@@ -99,12 +99,12 @@ class Overlay:
         self.qt.quit()
 
     def _native(self, x, y):
-        """Qt scales sizes on high-DPI screens, but not where each screen starts."""
+        """Qt scales sizes on high-DPI screens, but not where each screen starts. None outside every screen."""
         for screen in self.qt.screens():
             area, ratio = screen.geometry(), screen.devicePixelRatio()
             if area.left() <= x < area.left() + area.width() and area.top() <= y < area.top() + area.height():
                 return area.left() + (x - area.left()) * ratio, area.top() + (y - area.top()) * ratio
-        return x, y
+        return None
 
     def _frame(self):
         cursor = QCursor.pos()

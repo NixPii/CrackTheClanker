@@ -61,6 +61,24 @@ class QtTest(unittest.TestCase):
         self.assertFalse(app.out)
         self.assertEqual(overlay.windows, [])
 
+    def test_tip_outside_a_scaled_screen_hits_nothing(self):
+        def screen(x, width, height, ratio):
+            area = mock.Mock(**{"left.return_value": x, "top.return_value": 0, "width.return_value": width,
+                                "height.return_value": height})
+            return mock.Mock(**{"geometry.return_value": area, "devicePixelRatio.return_value": ratio})
+
+        overlay = ui_qt.Overlay.__new__(ui_qt.Overlay)
+        overlay.qt = mock.Mock(screens=lambda: [screen(0, 1920, 1080, 2.0), screen(3840, 1920, 1080, 1.0)])
+        self.assertEqual(overlay._native(1000, 500), (2000, 1000))
+        self.assertEqual(overlay._native(4000, 500), (4000, 500))
+        app = cli.App.__new__(cli.App)
+        app.native, app.any, app.ai_apps = overlay._native, False, False
+        middle = cli.windows.Window(1, "xterm", 1900, 400, 200, 200)
+        hand = cli.windows.Window(2, "kitty", 3000, 400, 800, 1000)
+        app.desk = mock.Mock(windows=lambda: [middle, hand])
+        with mock.patch.object(cli.store, "terminals", return_value=[]):
+            self.assertIs(app._aim((2000, 500), (1800, 500)), hand)  # not the window at pixel 2000, 500
+
     @unittest.skipUnless(sys.platform == "darwin", "macOS only")
     def test_main_thread_calls(self):
         import threading

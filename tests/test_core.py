@@ -3,6 +3,8 @@ import os
 import re
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -52,6 +54,17 @@ class WhipTest(unittest.TestCase):
         self.assertEqual(swing(lambda t: (640, 400) if t < 1 else (950, 200), 3)[1], 0)
 
 
+    def test_calm_movement_during_a_stall_is_not_a_swing(self):
+        for stall in (0.15, 0.3, 0.5, 1.0):
+            whip, x = core.Whip(), 100
+            whip.update(x, 300, 0)
+            cracks = 0
+            for elapsed in [1 / 120] * 160 + [stall] + [1 / 120] * 120:
+                x += 1500 * elapsed if whip.age > 1 and x < 1500 else 0
+                cracks += whip.update(x, 300, elapsed)
+            self.assertEqual(cracks, 0, stall)
+            self.assertEqual(whip.hand, (x, 300))
+
     def test_dropped_whip_falls_off_screen(self):
         whip = core.Whip()
         whip.update(500, 300, 0)
@@ -89,7 +102,7 @@ class StoreTest(unittest.TestCase):
         store.save_setting("speed", 7500.0)
         self.assertEqual(store.settings(), {**store.SETTINGS, "sound": False, "speed": 7500.0})
         for damaged in ("", "{", "[]", "null", '{"speed": -1, "sound": "no", "ai_apps": 0}', '{"speed": true}',
-                        '{"speed": NaN}'):
+                        '{"speed": NaN}', '{"speed": 1' + "0" * 400 + "}"):
             with open(path, "w") as f:
                 f.write(damaged)
             self.assertEqual(store.settings(), store.SETTINGS, damaged)
@@ -121,12 +134,31 @@ class StoreTest(unittest.TestCase):
         app = start()  # any and practice are off again, the others were saved
         self.assertEqual((app.sound, app.any, app.practice, app.speed), (False, False, False, 3000.0))
 
+    def test_speed_must_be_a_positive_number(self):
+        from whip import __main__ as cli
+
+        for speed in ("0", "-1", "nan", "inf", "fast"):
+            with mock.patch.object(sys, "argv", ["whip", "--stats", "--speed", speed]), mock.patch.object(
+                    sys, "stderr"), self.assertRaises(SystemExit) as end:
+                cli.main()
+            self.assertEqual(end.exception.code, 2, speed)
+
     def test_custom_messages(self):
         with open(os.path.join(self.home.name, "messages.txt"), "w") as f:
             f.write("one\n\n  two  \n")
         self.assertEqual(store.messages(), ["one", "two"])
         self.assertEqual(store.pick(["one", "two"], last="one"), "two")
         self.assertEqual(store.pick(["one"], last="one"), "one")
+
+    def test_files_saved_by_windows_programs(self):
+        path = os.path.join(self.home.name, "messages.txt")
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write("HURRY\n")
+        self.assertEqual(store.messages(), ["HURRY"])
+        with open(path, "w", encoding="utf-16") as f:
+            f.write("HURRY\n")
+        with self.assertRaisesRegex(OSError, "messages.txt as UTF-8"):
+            store.messages()
 
     def test_known_terminals(self):
         for name in ("ConsoleWindowClass cmd.exe", "CASCADIA_HOSTING_WINDOW_CLASS WindowsTerminal.exe", "mintty mintty.exe",
@@ -172,7 +204,9 @@ class StoreTest(unittest.TestCase):
         self.assertIn("No whippings", store.stats())
         store.log_strike("FASTER", "ghostty")
         store.log_strike("FASTER", "ghostty")
-        self.assertRegex(store.stats(), r"Total lashes +2\n")
+        with open(os.path.join(self.home.name, "log.jsonl"), "ab") as f:
+            f.write(b'{"at": "2026-12-01T10:00:00", "message": []}\nnull\n{"at": "2026-12-01T10:00:00", "mess\xc3')
+        self.assertRegex(store.stats(), r"Total lashes +3\n")
 
 
 class AimTest(unittest.TestCase):
@@ -206,10 +240,60 @@ class AimTest(unittest.TestCase):
     def test_whips_ai_apps_with_escape(self):
         claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
         app = self.app([claude], message=["FASTER"], dry_run=False)
-        app.last_message, app.keys = None, mock.Mock()
-        with mock.patch.object(windows, "switch_to"), mock.patch.object(store, "log_strike"):
+        app.last_message, app.keys, app.stopped = None, mock.Mock(), False
+        with mock.patch.object(windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(
+                store, "log_strike"):
             app._strike((5, 5), (5, 5))
         app.keys.send.assert_called_once_with("FASTER", "escape escape shift+f6", mock.ANY)
+
+    def test_quitting_waits_for_the_keys_but_types_no_further(self):
+        from whip import __main__ as cli, core
+
+        app = self.app([windows.Window(1, "xterm", 0, 0, 100, 100)], message=["FASTER"])
+        app.whip, app.busy, app.sound = core.Whip(), threading.Lock(), False
+        app.last_message, app.stopped, events, down = None, False, [], threading.Event()
+
+        def send(text, stop, check):
+            events.append("down")
+            down.set()
+            time.sleep(0.2)
+            events.append("up")
+            check()
+            events.append(text)
+
+        def run_ui(app):
+            with mock.patch.object(app.whip, "update", return_value=True):
+                app.frame(5, 5, 0, 1000)
+            down.wait(5)
+
+        app.keys = mock.Mock(send=send)
+        others = set(threading.enumerate())
+        with mock.patch.object(cli, "App", return_value=app), mock.patch.object(cli, "run_ui", run_ui), mock.patch.object(
+                cli.socket, "socket"), mock.patch.object(sys, "argv", ["whip", "--foreground"]), mock.patch.object(
+                windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(
+                store, "folder", return_value="nowhere"), mock.patch.object(sys, "stderr"):
+            cli.main()
+            strike, = set(threading.enumerate()) - others
+            self.assertFalse(strike.daemon)  # so Python waits for it
+            strike.join()
+        self.assertEqual(events, ["down", "up"])
+
+    def test_quitting_before_the_first_key_presses_none(self):
+        xterm = windows.Window(1, "xterm", 0, 0, 100, 100)
+        for moment in ("aim", "switch"):
+            app = self.app([xterm], message=["FASTER"])
+            app.last_message, app.keys, app.stopped = None, mock.Mock(), False
+            app.desk.focused = lambda: xterm
+
+            def quit(*_):
+                app.stopped = True
+                return xterm
+
+            with mock.patch.object(app, "_aim", quit if moment == "aim" else lambda *_: xterm), mock.patch.object(
+                    windows, "switch_to", side_effect=quit) as switch, self.assertRaisesRegex(OSError, "stopped"):
+                app._strike((5, 5), (5, 5))
+            app.keys.send.assert_not_called()
+            self.assertEqual(switch.call_count, moment == "switch")
 
     def test_whips_what_was_hit_not_what_is_focused(self):
         ghostty = windows.Window(1, "com.mitchellh.ghostty", 0, 0, 100, 100)
@@ -297,7 +381,7 @@ class StopTest(unittest.TestCase):
             desk.focused.return_value = focused
             keyboard, win = mock.MagicMock(), keys.Windows.__new__(keys.Windows)
             keyboard.__enter__.return_value = keyboard
-            win._key = mock.Mock()
+            win._key, win._check_allowed = mock.Mock(), mock.Mock()
             with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"), mock.patch.object(
                     wl_keyboard, "Keyboard", return_value=keyboard):
                 for backend in (keys.X11(), keys.Wayland(), win):
@@ -327,12 +411,37 @@ class StopTest(unittest.TestCase):
             keys.X11().send("FASTER", "shift+f6 escape")
         self.assertEqual([call.args[-1] for call in run.call_args_list], ["shift+F6", "Escape", "FASTER", "Return"])
 
+    def test_x11_types_long_messages_in_parts(self):
+        text = "Gyorsabban! é ő ű ß ж 100% " * 10
+        with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"):
+            keys.X11().send(text, None)
+        *parts, enter = [call.args[-1] for call in run.call_args_list]
+        self.assertEqual(("".join(parts), enter), (text, "Return"))
+        self.assertLessEqual(max(map(len, parts)), 50)  # run() gives each 5 seconds
+
     def test_windows_lets_go_of_shift(self):
         win = keys.Windows.__new__(keys.Windows)
-        win._key, win._tap = mock.Mock(), mock.Mock(side_effect=OSError)
+        win._check_allowed, win._key, win._tap = mock.Mock(), mock.Mock(), mock.Mock(side_effect=OSError)
         with mock.patch.object(keys.time, "sleep"), self.assertRaises(OSError):
             win.send("FASTER", "shift+f6")
         self.assertEqual(win._key.call_args_list, [mock.call(0x10), mock.call(0x10, flags=2)])
+
+    def test_windows_says_when_a_terminal_runs_as_administrator(self):
+        from whip import core
+        from whip.__main__ import App
+
+        for posted, error, allowed in ((1, 0, True), (0, 5, False), (0, 1400, True)):  # 1400: the window is gone
+            win = keys.Windows.__new__(keys.Windows)
+            win.user32, win.ctypes, win._key = mock.Mock(), mock.Mock(), mock.Mock()
+            win.user32.PostMessageW.return_value, win.ctypes.get_last_error.return_value = posted, error
+            app = App.__new__(App)
+            app.whip, app.busy, app.keys, app.desk = core.Whip(), threading.Lock(), win, None
+            app.args, app.any, app.practice, app.stopped, app.last_message = mock.Mock(message=["HI"]), True, False, False, None
+            with mock.patch.object(keys.time, "sleep"), mock.patch.object(store, "log_strike") as log, mock.patch.object(
+                    sys, "stderr"):
+                app.strike((5, 5), (5, 5))
+            self.assertEqual((win._key.called, log.called), (allowed, allowed))
+            self.assertEqual(app.whip.notice, "HI" if allowed else "That runs as administrator, so it ignores whip")
 
     def test_wayland(self):
         keyboard = mock.MagicMock()
@@ -359,6 +468,37 @@ class StopTest(unittest.TestCase):
         board._press("shift+f6")
         self.assertEqual([call.args for call in board._key.call_args_list],
                          [(portal.SHIFT_L, True), (portal.F6, True), (portal.F6, False), (portal.SHIFT_L, False)])
+
+
+    def test_portal_presses_nothing_after_a_quit(self):
+        from whip import portal
+
+        board = portal.Portal.__new__(portal.Portal)
+        board.GLib, board.connect = mock.Mock(Error=RuntimeError), mock.Mock()
+        board._key = mock.Mock(side_effect=RuntimeError)  # the session had ended
+        with self.assertRaises(OSError):  # whip was stopped while the desktop asked the user
+            board.send("a", keys.stop_keys("escape"), mock.Mock(side_effect=OSError))
+        board.connect.assert_called_once()
+        board._key.assert_called_once()
+
+    def test_portal_asks_again_if_its_token_is_damaged(self):
+        from whip import portal
+
+        board = portal.Portal.__new__(portal.Portal)
+        board.GLib, board.count, board.token_file = mock.Mock(Error=RuntimeError, Variant=lambda _, x: x), 0, mock.Mock()
+        board.token_file.read_text.return_value = ""
+        asked = []
+
+        def request(method, *_, options=None, **__):
+            asked.append((method, "restore_token" in (options or {})))
+            if options and options.get("restore_token") == "":
+                raise RuntimeError("Restore token is not valid")
+            return {"session_handle": "/s", "devices": 1, "restore_token": "new"}
+
+        board._request = request
+        board.connect()
+        self.assertEqual(asked, [("CreateSession", False), ("SelectDevices", True), ("SelectDevices", False), ("Start", False)])
+        board.token_file.write_text.assert_called_once_with("new")
 
 
 class WaylandKeymapTest(unittest.TestCase):

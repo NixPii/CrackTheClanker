@@ -8,7 +8,9 @@ import threading
 
 from . import core, detach, keys, sound, store, windows
 
-ADDRESS = ("127.0.0.1", int(os.environ.get("WHIP_PORT", 47833)))  # talks to the running whip
+# Talks to the running whip. Each user of a computer has their own: the first one on Linux gets 47833.
+USER = os.getuid() % 1000 if hasattr(os, "getuid") else 0
+ADDRESS = ("127.0.0.1", int(os.environ.get("WHIP_PORT") or 47833 + USER))
 
 
 class App:
@@ -26,9 +28,10 @@ class App:
         self.whip = core.Whip(args.speed or saved["speed"], args.cooldown)
         self.keys = keys.backend()
         self.desk = windows.desktop()
-        self.native = lambda x, y: (x, y)  # overlay to desktop coordinates; Qt replaces this
+        self.native = lambda x, y: (x, y)  # overlay to desktop coordinates, or None; Qt replaces this
         self.busy = threading.Lock()
         self.out = False
+        self.stopped = False
         self.last_message = None
         self.ui = None
 
@@ -94,7 +97,8 @@ class App:
 
     def frame(self, x, y, elapsed, floor):
         if self.whip.update(x, y, elapsed):
-            threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y)), daemon=True).start()
+            # No daemon: whip must not quit between pressing a key and letting go of it.
+            threading.Thread(target=self.strike, args=(self.whip.crack_at, (x, y))).start()
             if self.sound:
                 try:
                     sound.play(random.choice(self.sounds))
@@ -124,7 +128,8 @@ class App:
         found = self.desk.windows()
         if found:
             # What the tip hit counts. If whip leaves that alone, what the hand is over does.
-            under = [w for w in (windows.hit(found, *self.native(*tip)), windows.hit(found, *self.native(*hand))) if w]
+            spots = [spot for spot in (self.native(*tip), self.native(*hand)) if spot]
+            under = [w for w in (windows.hit(found, *spot) for spot in spots) if w]
         else:  # no positions, as on older niri versions
             under = [w for w in (self.desk.focused(),) if w]
         added = store.terminals()
@@ -136,6 +141,13 @@ class App:
         if keys.is_ai_app(under[0].name):
             return "Whipping AI apps is switched off in the tray menu"
         return f"{under[0].name or 'That'} is not a terminal" + (" or AI app" if self.ai_apps else "")
+
+    def _check(self, window):
+        """Raise an error if whip should type no further."""
+        if self.stopped:
+            raise OSError("whip was stopped")
+        if window:
+            windows.check_focus(self.desk, window)
 
     def _strike(self, tip, hand):
         window = self._aim(tip, hand)
@@ -149,11 +161,20 @@ class App:
         if self.practice:
             print(f"whip: would send {stop}, {message!r}, Enter to {name or 'the focused window'}", flush=True)
             return f"(practice) {name}: {message}"
+        self._check(None)
         if window:
             windows.switch_to(self.desk, window)
-        self.keys.send(message, stop, lambda: window and windows.check_focus(self.desk, window))
+        self._check(window)
+        self.keys.send(message, stop, lambda: self._check(window))
         store.log_strike(message, name)
         return message
+
+
+def positive(text):
+    value = float(text)
+    if not 0 < value < float("inf"):
+        raise ValueError
+    return value
 
 
 def tell_running(command):
@@ -210,7 +231,7 @@ def main():
                         "and sent there, chat apps included")
     crack = parser.add_argument_group("how to whip")
     crack.add_argument("-m", "--message", action="append", metavar="TEXT", help="say this instead; repeat for several")
-    crack.add_argument("--speed", type=float,
+    crack.add_argument("--speed", type=positive,
                        help=f"tip speed needed to crack; higher is harder (default {core.CRACK_SPEED:.0f}, "
                        "or what you chose in the tray menu)")
     crack.add_argument("--cooldown", type=float, default=core.COOLDOWN, metavar="SECONDS",
@@ -227,7 +248,10 @@ def main():
 
     if args.add_terminal:
         for name in filter(None, map(str.strip, args.add_terminal)):
-            print(f"whip: added {name}" if store.add_terminal(name) else f"whip: {name} was already added")
+            try:
+                print(f"whip: added {name}" if store.add_terminal(name) else f"whip: {name} was already added")
+            except OSError as error:
+                raise SystemExit(f"whip: {error}")
         return
     if args.stats:
         print(store.stats())
@@ -256,10 +280,14 @@ def main():
             control.close()  # the new process opens its own
         detach.detach()
 
+    app = App(args, control)
     try:
-        run_ui(App(args, control))
+        run_ui(app)
     except KeyboardInterrupt:
         pass
+    finally:
+        app.stopped = True
+        control.close()  # a strike may still be ending, and a new whip can already start
 
 
 if __name__ == "__main__":

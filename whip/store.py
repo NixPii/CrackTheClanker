@@ -58,9 +58,11 @@ def folder():
 
 def _lines(name):
     try:
-        lines = (folder() / name).read_text(encoding="utf-8").splitlines()
+        lines = (folder() / name).read_text(encoding="utf-8-sig").splitlines()  # Notepad may add a signature
     except FileNotFoundError:
         lines = []
+    except UnicodeDecodeError:
+        raise OSError(f"save {name} as UTF-8, please")
     return [line.strip() for line in lines if line.strip()]
 
 
@@ -95,7 +97,7 @@ def settings():
             if isinstance(saved.get(name), bool):
                 chosen[name] = saved[name]
         speed = saved.get("speed")
-        if type(speed) in (int, float) and 0 < speed < float("inf"):
+        if type(speed) in (int, float) and 0 < speed < 1e9:
             chosen["speed"] = float(speed)
     return chosen
 
@@ -120,11 +122,11 @@ def log_strike(message, window):
 def stats():
     entries = []
     try:
-        with open(folder() / "log.jsonl", encoding="utf-8") as log:
+        with open(folder() / "log.jsonl", encoding="utf-8", errors="replace") as log:
             for line in log:
                 try:
                     entry = json.loads(line)
-                    entries.append((datetime.fromisoformat(entry["at"]).date(), entry["message"]))
+                    entries.append((datetime.fromisoformat(entry["at"]).date(), str(entry["message"])))
                 except (ValueError, KeyError, TypeError):
                     pass  # half-written or hand-edited line
     except FileNotFoundError:

@@ -133,3 +133,5 @@ def run(app):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, overlay.quit)
     app.started()
     overlay.loop.run()
+    overlay.hide()
+    Gdk.Display.get_default().sync()
