@@ -50,15 +50,19 @@ def is_ai_app(name):
 
 def stop_for(name):
     """How to interrupt what runs in a window."""
-    return "escape escape" if is_ai_app(name) else "ctrl+c"
+    if not is_ai_app(name):
+        return "ctrl+c"
+    # Claude can have a file open next to the chat, and would write the message into it. Shift+F6
+    # takes the cursor out of the file, but not out of Claude's terminal.
+    return "escape escape shift+f6" if "claude" in name.lower() else "escape escape"
 
 
 def stop_keys(stop):
     """The keys to press, each with the time to wait after it. None presses nothing."""
     keys = (stop or "").split()
-    if not {"ctrl+c", "escape"}.issuperset(keys):
+    if not {"ctrl+c", "escape", "shift+f6"}.issuperset(keys):
         raise ValueError(f"whip can't press {stop!r}")
-    return [(key, AGAIN) for key in keys[:-1]] + [(key, PAUSE) for key in keys[-1:]]
+    return [(key, AGAIN if keys[i:i + 2] == ["escape", "escape"] else PAUSE) for i, key in enumerate(keys)]
 
 
 class Backend:
@@ -125,13 +129,14 @@ class Windows(Backend):
             if key == "escape":
                 self._tap(0x1B, hold=0.03)
             else:
-                self._key(0x11)  # Ctrl down
+                modifier, vk = (0x11, 0x43) if key == "ctrl+c" else (0x10, 0x75)
+                self._key(modifier)
                 try:
                     time.sleep(0.03)
-                    self._tap(0x43, hold=0.03)  # C
+                    self._tap(vk, hold=0.03)
                     time.sleep(0.03)
                 finally:
-                    self._key(0x11, flags=2)
+                    self._key(modifier, flags=2)
             time.sleep(pause)
             check()
         raw = text.encode("utf-16-le")
@@ -146,7 +151,7 @@ class Windows(Backend):
 class X11(Backend):
     def send(self, text, stop="ctrl+c", check=lambda: None):
         for key, pause in stop_keys(stop):
-            run("xdotool", "key", "--clearmodifiers", key.replace("escape", "Escape"))
+            run("xdotool", "key", "--clearmodifiers", key.replace("escape", "Escape").replace("f6", "F6"))
             time.sleep(pause)
             check()
         run("xdotool", "type", "--clearmodifiers", "--", text)

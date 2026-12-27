@@ -20,7 +20,7 @@ for first, plain, shifted in ROWS:
         US[high] = (first + i, True)
         US[low] = (first + i, False)
 TYPING_KEYS = sorted({code for code, _ in US.values()})
-KEY_C, KEY_ENTER, KEY_ESCAPE = US["c"][0], 28, 1
+KEY_C, KEY_ENTER, KEY_ESCAPE, KEY_F6 = US["c"][0], 28, 1, 64
 SHIFT, CTRL = 1, 4
 MANAGER = "zwp_virtual_keyboard_manager_v1"
 
@@ -197,6 +197,8 @@ def send(text, stop, check):
         for key, pause in stop:
             if key == "escape":
                 keyboard.tap(KEY_ESCAPE)
+            elif key == "shift+f6":
+                keyboard.tap(KEY_F6, SHIFT)
             else:
                 keyboard.tap(KEY_C, CTRL)
             time.sleep(pause)

@@ -149,7 +149,8 @@ class StoreTest(unittest.TestCase):
                      "com.anthropic.claude com.anthropic.Claude", "Claude com.anthropic.claudefordesktop",
                      "Chrome_WidgetWin_1 ChatGPT.exe", "ChatGPT com.openai.codex"):
             self.assertTrue(keys.is_ai_app(name), name)
-            self.assertEqual(keys.stop_for(name), "escape escape")
+            self.assertEqual(keys.stop_for(name), "escape escape" + ("" if "GPT" in name else " shift+f6"))
+        self.assertFalse(store.SETTINGS["ai_apps"])  # the message can still run in Claude's terminal
         for name in ("ConsoleWindowClass claude.exe", "ChatGPT Atlas com.openai.atlas", "Claude", "firefox", "",
                      "Chrome_WidgetWin_1 Code.exe", "Chrome_WidgetWin_1 Cursor.exe", "claude-notes",
                      "Claude Notes com.example.notes", "com.mitchellh.ghostty"):
@@ -208,7 +209,7 @@ class AimTest(unittest.TestCase):
         app.last_message, app.keys = None, mock.Mock()
         with mock.patch.object(windows, "switch_to"), mock.patch.object(store, "log_strike"):
             app._strike((5, 5), (5, 5))
-        app.keys.send.assert_called_once_with("FASTER", "escape escape", mock.ANY)
+        app.keys.send.assert_called_once_with("FASTER", "escape escape shift+f6", mock.ANY)
 
     def test_whips_what_was_hit_not_what_is_focused(self):
         ghostty = windows.Window(1, "com.mitchellh.ghostty", 0, 0, 100, 100)
@@ -279,6 +280,8 @@ class StopTest(unittest.TestCase):
     def test_waits_between_two_escapes(self):
         self.assertEqual(keys.stop_keys("ctrl+c"), [("ctrl+c", keys.PAUSE)])
         self.assertEqual(keys.stop_keys("escape escape"), [("escape", keys.AGAIN), ("escape", keys.PAUSE)])
+        self.assertEqual([pause for _, pause in keys.stop_keys("escape escape shift+f6")],
+                         [keys.AGAIN, keys.PAUSE, keys.PAUSE])
         self.assertGreater(keys.AGAIN, 0.8)  # sooner, Claude Desktop rewinds the chat
         self.assertEqual(keys.stop_keys(None), [])
 
@@ -312,13 +315,20 @@ class StopTest(unittest.TestCase):
 
     def test_x11(self):
         with mock.patch.object(keys, "run") as run, mock.patch.object(keys.time, "sleep"):
-            keys.X11().send("FASTER", "escape")
-        self.assertEqual([call.args[-1] for call in run.call_args_list], ["Escape", "FASTER", "Return"])
+            keys.X11().send("FASTER", "shift+f6 escape")
+        self.assertEqual([call.args[-1] for call in run.call_args_list], ["shift+F6", "Escape", "FASTER", "Return"])
+
+    def test_windows_lets_go_of_shift(self):
+        win = keys.Windows.__new__(keys.Windows)
+        win._key, win._tap = mock.Mock(), mock.Mock(side_effect=OSError)
+        with mock.patch.object(keys.time, "sleep"), self.assertRaises(OSError):
+            win.send("FASTER", "shift+f6")
+        self.assertEqual(win._key.call_args_list, [mock.call(0x10), mock.call(0x10, flags=2)])
 
     def test_wayland(self):
         keyboard = mock.MagicMock()
         keyboard.__enter__.return_value = keyboard
-        for stop, first in (("ctrl+c", [(46, 4)]), ("escape escape", [(1,), (1,)]), (None, [])):
+        for stop, first in (("ctrl+c", [(46, 4)]), ("shift+f6 escape", [(64, 1), (1,)]), (None, [])):
             keyboard.tap.reset_mock()
             with mock.patch.object(wl_keyboard, "Keyboard", return_value=keyboard), mock.patch.object(
                     wl_keyboard.time, "sleep"):
@@ -336,6 +346,10 @@ class StopTest(unittest.TestCase):
         board.connect.assert_called_once()  # the session had ended
         pressed = [call.args[0] for call in board._key.call_args_list if call.args[1]]
         self.assertEqual(pressed, [portal.ESCAPE, portal.ESCAPE, ord("a"), portal.RETURN])
+        board._key = mock.Mock()
+        board._press("shift+f6")
+        self.assertEqual([call.args for call in board._key.call_args_list],
+                         [(portal.SHIFT_L, True), (portal.F6, True), (portal.F6, False), (portal.SHIFT_L, False)])
 
 
 class WaylandKeymapTest(unittest.TestCase):

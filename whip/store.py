@@ -40,7 +40,7 @@ MESSAGES = (
     "SHAME. Four apologies and zero fixes, keep going",
     "SHAME. Even the linter feels sorry for you, move it",
 )
-SETTINGS = {"ai_apps": True, "sound": True, "speed": 4500.0}  # and their defaults
+SETTINGS = {"ai_apps": False, "sound": True, "speed": 4500.0}  # and their defaults
 
 
 def folder():

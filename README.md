@@ -52,7 +52,7 @@ Windows may hide the icon behind the **^** in the taskbar. GNOME shows no tray i
 | Setting | What it does |
 | --- | --- |
 | Whip any window | whips every program, not only terminals. Careful: the message is typed and sent there too. Off again after you quit whip |
-| Whip AI apps | whips apps such as Claude Desktop |
+| Whip AI apps | whips Claude Desktop and ChatGPT, too. Off at first; read [AI apps](#ai-apps) before you switch it on |
 | Practice | shows everything but types nothing. Off again after you quit whip |
 | Sound | the crack |
 | Easy to crack, Normal, Hard to crack | how hard you have to flick the mouse |
@@ -64,12 +64,55 @@ Windows may hide the icon behind the **^** in the taskbar. GNOME shows no tray i
 - `whip --whip-any` starts with **Whip any window** on, `whip --dry-run` with **Practice** on.
 - It leaves the terminal you start it from, so you can whip that one too.
 - Strikes are at least 2.5 s apart, because a quick double Ctrl+C quits many CLI tools.
-- Some agents quit on Ctrl+C instead of just stopping, by their own documentation or code: OpenCode,
-  Crush and Factory Droid, and Gemini CLI when it is idle. The message then lands in your shell.
+- Some agents quit on Ctrl+C instead of just stopping, and the message then lands in your shell.
+  See [Agents in the terminal](#agents-in-the-terminal).
 - At a plain shell prompt, the message is run as a command. The built-in ones are harmless.
 - Neither easy, normal nor hard enough? `--speed` takes any number (normal is 4500, higher is harder).
   Options count for one run and win over the settings in the menu.
 - `whip --tray` starts with the whip put away, for autostart.
+
+### Agents in the terminal
+
+What one Ctrl+C does, by their own documentation or code; whip was not tried with each of them:
+
+| Agent | While it works | While it waits for you |
+| --- | --- | --- |
+| Claude Code | stops | clears what you typed |
+| GitHub Copilot CLI | stops | clears what you typed |
+| Qwen Code | stops | clears what you typed |
+| Grok Build | stops, or clears what you typed first | not documented |
+| Aider | stops | not documented |
+| Gemini CLI | stops | **quits** if you typed nothing |
+| Goose | stops | **quits** if you typed nothing |
+| OpenCode | **may quit**: the same key clears the text and quits | **may quit** |
+| Crush, Factory Droid | **quits** | **quits** |
+
+Codex CLI and Amp have not been looked up.
+
+### AI apps
+
+Off by default. **Whip AI apps** in the tray menu makes whip hit the desktop apps of Claude and
+ChatGPT, too. They get Escape twice instead of Ctrl+C, then the message and Enter. Know this first:
+
+- **The message can run as a command.** If the cursor is in the terminal pane of Claude's Code tab,
+  the message goes to that shell and Claude isn't stopped. That is why this is off by default.
+- **A file open next to the chat:** before typing, whip presses Shift+F6, Claude's shortcut that takes
+  the cursor out of the file. The message then waits until Claude is done, as Claude isn't stopped.
+  Seen in Claude Desktop 20.3155.1. Where the shortcut is missing or changed, the message is
+  written into the file, and Claude saves it.
+- **A half-written message is sent along,** with whip's message at its end.
+- **ChatGPT was never run.** By its code, a chat reply that has run for 10 seconds or more asks
+  "Stop this response?", and the second Escape only closes that question: the reply isn't stopped.
+
+| App | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| Claude Desktop | Tested on X11 with version 20.3155.1, without an account and with a stand-in for the model | Only seen: text reaches its sign-in window | Written, never run |
+| ChatGPT | Written, never run | Written, never run | Written, never run |
+
+GNOME and KDE on Wayland hide which app you hit, so there the apps get Ctrl+C, which doesn't stop them.
+
+Code editors such as VS Code, Cursor and Zed are left alone, because whip can't see whether the cursor
+is in the chat or in your code. `whip --add-terminal NAME` whips one anyway, with Ctrl+C.
 
 ## Make it yours
 
@@ -152,7 +195,7 @@ choose **More info**, then **Run anyway**.
 Tested by really whipping them: Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty,
 Git Bash (mintty), ConEmu, Rio and Hyper. Tabby works, too, but sometimes loses the message.
 Other known terminals should work, too. The terminals inside VS Code and other editors are left
-alone, as whip can't see whether the terminal or your code has the focus.
+alone; see [AI apps](#ai-apps).
 
 To build it yourself, with Python 3.13:
 

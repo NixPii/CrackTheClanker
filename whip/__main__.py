@@ -193,7 +193,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog="whip", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="CrackTheClanker: crack a whip at your terminal. It gets Ctrl+C and some encouragement.\n"
-        "Claude Desktop and ChatGPT get Escape, twice, instead.\n\n"
+        "Claude Desktop and ChatGPT can be whipped, too, if you switch that on in the tray menu.\n\n"
         "Run whip to take the whip out, and flick the mouse hard to crack it over a window.\n"
         "Click, or run whip again, to drop it.",
         epilog="examples:\n"
@@ -206,7 +206,7 @@ def main():
                         help="remember a terminal that whip doesn't know, then exit. NAME is what whip shows "
                         "when it says something is not a terminal")
     target.add_argument("--whip-any", "--any", dest="any", action="store_true",
-                        help="whip every program, not just terminals and AI apps. Careful: the message is typed "
+                        help="whip every program, not just terminals. Careful: the message is typed "
                         "and sent there, chat apps included")
     crack = parser.add_argument_group("how to whip")
     crack.add_argument("-m", "--message", action="append", metavar="TEXT", help="say this instead; repeat for several")
