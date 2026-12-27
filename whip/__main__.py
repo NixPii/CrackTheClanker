@@ -158,8 +158,10 @@ class App:
         if self.practice:
             print(f"whip: would send {stop}, {message!r}, Enter to {name or 'the focused window'}", flush=True)
             return f"(practice) {name}: {message}"
+        self._check(None)
         if window:
             windows.switch_to(self.desk, window)
+        self._check(window)
         self.keys.send(message, stop, lambda: self._check(window))
         store.log_strike(message, name)
         return message

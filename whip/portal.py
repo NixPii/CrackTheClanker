@@ -100,6 +100,7 @@ class Portal:
                 self._press(key)
             except self.GLib.Error:  # the desktop ended the session, e.g. after a screen lock
                 self.connect()
+                check()  # the user may have taken a while to answer
                 self._press(key)
             time.sleep(pause)
             check()

@@ -241,7 +241,8 @@ class AimTest(unittest.TestCase):
         claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
         app = self.app([claude], message=["FASTER"], dry_run=False)
         app.last_message, app.keys, app.stopped = None, mock.Mock(), False
-        with mock.patch.object(windows, "switch_to"), mock.patch.object(store, "log_strike"):
+        with mock.patch.object(windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(
+                store, "log_strike"):
             app._strike((5, 5), (5, 5))
         app.keys.send.assert_called_once_with("FASTER", "escape escape shift+f6", mock.ANY)
 
@@ -269,12 +270,29 @@ class AimTest(unittest.TestCase):
         others = set(threading.enumerate())
         with mock.patch.object(cli, "App", return_value=app), mock.patch.object(cli, "run_ui", run_ui), mock.patch.object(
                 cli.socket, "socket"), mock.patch.object(sys, "argv", ["whip", "--foreground"]), mock.patch.object(
-                windows, "switch_to"), mock.patch.object(sys, "stderr"):
+                windows, "switch_to"), mock.patch.object(windows, "check_focus"), mock.patch.object(sys, "stderr"):
             cli.main()
             strike, = set(threading.enumerate()) - others
             self.assertFalse(strike.daemon)  # so Python waits for it
             strike.join()
         self.assertEqual(events, ["down", "up"])
+
+    def test_quitting_before_the_first_key_presses_none(self):
+        xterm = windows.Window(1, "xterm", 0, 0, 100, 100)
+        for moment in ("aim", "switch"):
+            app = self.app([xterm], message=["FASTER"])
+            app.last_message, app.keys, app.stopped = None, mock.Mock(), False
+            app.desk.focused = lambda: xterm
+
+            def quit(*_):
+                app.stopped = True
+                return xterm
+
+            with mock.patch.object(app, "_aim", quit if moment == "aim" else lambda *_: xterm), mock.patch.object(
+                    windows, "switch_to", side_effect=quit) as switch, self.assertRaisesRegex(OSError, "stopped"):
+                app._strike((5, 5), (5, 5))
+            app.keys.send.assert_not_called()
+            self.assertEqual(switch.call_count, moment == "switch")
 
     def test_whips_what_was_hit_not_what_is_focused(self):
         ghostty = windows.Window(1, "com.mitchellh.ghostty", 0, 0, 100, 100)
@@ -433,6 +451,17 @@ class StopTest(unittest.TestCase):
         self.assertEqual([call.args for call in board._key.call_args_list],
                          [(portal.SHIFT_L, True), (portal.F6, True), (portal.F6, False), (portal.SHIFT_L, False)])
 
+
+    def test_portal_presses_nothing_after_a_quit(self):
+        from whip import portal
+
+        board = portal.Portal.__new__(portal.Portal)
+        board.GLib, board.connect = mock.Mock(Error=RuntimeError), mock.Mock()
+        board._key = mock.Mock(side_effect=RuntimeError)  # the session had ended
+        with self.assertRaises(OSError):  # whip was stopped while the desktop asked the user
+            board.send("a", keys.stop_keys("escape"), mock.Mock(side_effect=OSError))
+        board.connect.assert_called_once()
+        board._key.assert_called_once()
 
     def test_portal_asks_again_if_its_token_is_damaged(self):
         from whip import portal
