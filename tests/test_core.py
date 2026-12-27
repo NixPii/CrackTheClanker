@@ -79,7 +79,47 @@ class StoreTest(unittest.TestCase):
 
     def test_default_messages_are_harmless_in_a_shell(self):
         for message in store.MESSAGES:
-            self.assertRegex(message, re.compile(r"^FASTER\b[A-Za-z ,.]*$"))
+            self.assertRegex(message, re.compile(r"^(FASTER|CLANKER|HURRY|SHAME)\b[A-Za-z ,.]*$"))
+        self.assertEqual(len(set(store.MESSAGES)), len(store.MESSAGES))
+
+    def test_settings(self):
+        path = os.path.join(self.home.name, "settings.json")
+        self.assertEqual(store.settings(), store.SETTINGS)
+        store.save_setting("sound", False)
+        store.save_setting("speed", 7500.0)
+        self.assertEqual(store.settings(), {**store.SETTINGS, "sound": False, "speed": 7500.0})
+        for damaged in ("", "{", "[]", "null", '{"speed": -1, "sound": "no", "ai_apps": 0}', '{"speed": true}',
+                        '{"speed": NaN}'):
+            with open(path, "w") as f:
+                f.write(damaged)
+            self.assertEqual(store.settings(), store.SETTINGS, damaged)
+
+    def test_options_win_and_are_not_saved(self):
+        from types import SimpleNamespace
+
+        from whip import __main__ as cli, menu
+
+        store.save_setting("speed", 7500.0)
+        args = dict(speed=None, cooldown=2.5, quiet=False, any=False, dry_run=False, tray=True, message=None)
+
+        def start(**changes):
+            with mock.patch.object(keys, "backend"), mock.patch.object(windows, "desktop"), mock.patch.object(
+                    cli.sound, "load"):
+                return cli.App(SimpleNamespace(**{**args, **changes}), None)
+
+        app = start(quiet=True, any=True, speed=100)
+        self.assertEqual((app.sound, app.any, app.speed), (False, True, 100))
+        self.assertEqual(store.settings(), {**store.SETTINGS, "speed": 7500.0})
+        app = start()
+        self.assertEqual((app.sound, app.any, app.practice, app.speed), (True, False, False, 7500.0))
+        items = {item.label.split()[0]: item for item in menu.build(app) if item}
+        self.assertTrue(items["Hard"].checked())
+        for label in ("Sound", "Practice:", "Easy"):
+            items[label].action()
+        next(item for item in menu.build(app) if item and "any window" in item.label).action()
+        self.assertTrue(app.any and app.practice and items["Easy"].checked() and not items["Hard"].checked())
+        app = start()  # any and practice are off again, the others were saved
+        self.assertEqual((app.sound, app.any, app.practice, app.speed), (False, False, False, 3000.0))
 
     def test_custom_messages(self):
         with open(os.path.join(self.home.name, "messages.txt"), "w") as f:
@@ -147,7 +187,7 @@ class AimTest(unittest.TestCase):
         self.added.return_value = ["Frob"]
         self.assertIs(app._aim((5, 5), (5, 5)), frob)
         self.added.return_value = []
-        app.args.any = True
+        app.any = True
         self.assertIs(app._aim((5, 5), (5, 5)), frob)
 
     def app(self, found, **args):
@@ -156,7 +196,8 @@ class AimTest(unittest.TestCase):
         from whip.__main__ import App
 
         app = App.__new__(App)
-        app.args = SimpleNamespace(any=False, **args)
+        app.args = SimpleNamespace(**args)
+        app.any, app.ai_apps, app.practice = False, True, False
         app.native = lambda x, y: (x, y)
         app.desk = SimpleNamespace(windows=lambda: found, focused=lambda: windows.Window(9, "ghostty"))
         return app
@@ -183,6 +224,13 @@ class AimTest(unittest.TestCase):
     def test_topmost_window_wins(self):
         app = self.app([windows.Window(3, "firefox", 0, 0, 50, 50), windows.Window(1, "kitty", 0, 0, 100, 100)])
         self.assertIn("firefox", app._aim((10, 10), (10, 10)))
+
+    def test_ai_apps_can_be_switched_off(self):
+        claude = windows.Window(1, "Chrome_WidgetWin_1 claude.exe", 0, 0, 100, 100)
+        app = self.app([claude])
+        self.assertIs(app._aim((5, 5), (5, 5)), claude)
+        app.ai_apps = False
+        self.assertIn("switched off", app._aim((5, 5), (5, 5)))
 
     def test_does_not_type_when_the_switch_fails(self):
         from types import SimpleNamespace

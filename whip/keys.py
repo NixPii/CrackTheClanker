@@ -126,10 +126,12 @@ class Windows(Backend):
                 self._tap(0x1B, hold=0.03)
             else:
                 self._key(0x11)  # Ctrl down
-                time.sleep(0.03)
-                self._tap(0x43, hold=0.03)  # C
-                time.sleep(0.03)
-                self._key(0x11, flags=2)
+                try:
+                    time.sleep(0.03)
+                    self._tap(0x43, hold=0.03)  # C
+                    time.sleep(0.03)
+                finally:
+                    self._key(0x11, flags=2)
             time.sleep(pause)
             check()
         raw = text.encode("utf-16-le")

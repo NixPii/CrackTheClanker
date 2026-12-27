@@ -16,6 +16,7 @@ import cairo
 from gi.repository import Gdk, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LayerShell
 
+from . import menu
 from .tray_linux import Tray
 
 
@@ -121,7 +122,7 @@ def run(app):
         Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     overlay = Overlay(app)
-    tray = Tray(app.toggle, overlay.quit)  # noqa: F841 (kept alive)
+    tray = Tray(app.toggle, menu.build(app))  # noqa: F841 (kept alive)
 
     def control(*_):
         app.read_control()

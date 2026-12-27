@@ -40,13 +40,14 @@ jobs:
           if-no-files-found: error
   macos:
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-26, macos-15-intel]
+        os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: python -m pip install pyinstaller .
@@ -54,18 +55,18 @@ jobs:
       - run: ditto -xk dist/*.zip build/unpacked && mv build/unpacked/*/CrackTheClanker.app build/unpacked/
       - name: Whip a real terminal with the finished program, and open the app
         run: python packaging/test/macos.py build/unpacked/CrackTheClanker.app/Contents/MacOS/whip build/unpacked/CrackTheClanker.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: evidence-${{ matrix.os }}
           path: build/evidence/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-macos-${{ matrix.os }}
           path: dist/*.zip
           if-no-files-found: error
   publish:
-    needs: [build, windows, macos]
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,10 +74,35 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: dist-*
+          pattern: dist-[lw]*  # Linux and Windows
           merge-multiple: true
           path: dist
       - run: cd dist && rm SHA256SUMS && sha256sum -- * > ../sums && mv ../sums SHA256SUMS && cat SHA256SUMS
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "CrackTheClanker ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+  # On its own, because GitHub sometimes has no Mac to spare, and that shouldn't hold up the rest.
+  # If it failed, run it again from the Actions page: it adds what is missing to the release.
+  publish-macos:
+    needs: [publish, macos]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-macos-*
+          merge-multiple: true
+          path: dist
+      - run: |
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS
+          cd dist
+          grep -v -- -macos- ../SHA256SUMS > ../sums || true
+          sha256sum -- *.zip >> ../sums
+          mv ../sums SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" --clobber ./*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
