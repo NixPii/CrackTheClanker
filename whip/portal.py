@@ -12,7 +12,7 @@ from . import store
 BUS = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 REMOTE = "org.freedesktop.portal.RemoteDesktop"
-CONTROL_L, RETURN, ESCAPE = 0xFFE3, 0xFF0D, 0xFF1B
+CONTROL_L, SHIFT_L, RETURN, ESCAPE, F6 = 0xFFE3, 0xFFE1, 0xFF0D, 0xFF1B, 0xFFC3
 
 
 def keysym(char):
@@ -106,8 +106,9 @@ class Portal:
     def _press(self, key):
         if key == "escape":
             return self._tap(ESCAPE)
-        self._key(CONTROL_L, True)
+        modifier, sym = (CONTROL_L, ord("c")) if key == "ctrl+c" else (SHIFT_L, F6)
+        self._key(modifier, True)
         try:
-            self._tap(ord("c"))
+            self._tap(sym)
         finally:
-            self._key(CONTROL_L, False)
+            self._key(modifier, False)

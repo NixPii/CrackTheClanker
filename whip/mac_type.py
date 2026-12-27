@@ -7,7 +7,7 @@ from ctypes import c_bool, c_uint8, c_uint16, c_uint32, c_uint64, c_ulong, c_voi
 from . import mac
 from .mac import carbon, cf, declare, services
 
-RETURN, ESCAPE, CONTROL_FLAG = 36, 53, 1 << 18
+RETURN, ESCAPE, F6, SHIFT_FLAG, CONTROL_FLAG = 36, 53, 97, 1 << 17, 1 << 18
 
 declare(carbon.TISCopyCurrentKeyboardLayoutInputSource, mac.Owned)
 declare(carbon.TISGetInputSourceProperty, c_void_p, c_void_p, c_void_p)
@@ -55,6 +55,8 @@ def send(text, stop, check):
         if name == "ctrl+c":
             key = mac.on_main_thread(lambda: key_for("c"))
             tap(8 if key is None else key, CONTROL_FLAG, hold=0.03)
+        elif name == "shift+f6":
+            tap(F6, SHIFT_FLAG, hold=0.03)
         else:
             tap(ESCAPE, hold=0.03)
         time.sleep(pause)
