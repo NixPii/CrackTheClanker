@@ -27,7 +27,7 @@
           makeWrapperArgs+=(
             "''${gappsWrapperArgs[@]}"
             ${lib.optionalString qt ''"''${qtWrapperArgs[@]}"''}
-            ${lib.optionalString qt "--set WHIP_LIBX11 ${pkgs.xorg.libX11}/lib/libX11.so.6"}
+            --set WHIP_LIBX11 ${pkgs.xorg.libX11}/lib/libX11.so.6
             --set WHIP_LAYER_SHELL ${pkgs.gtk4-layer-shell}/lib/libgtk4-layer-shell.so.0
             --prefix PATH : ${lib.makeBinPath
               ([ pkgs.pipewire ] ++ lib.optional qt pkgs.xdotool)}
