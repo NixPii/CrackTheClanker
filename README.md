@@ -30,7 +30,7 @@ For everything else, see [Install](#install).
 | Linux, Wayland: GNOME | Tested, but it can't tell which window you hit; see [Desktops](#desktops) |
 | Linux, Wayland: Hyprland, KDE | Written, never run |
 | Windows | Tested on Windows Server 2025, with the terminals [below](#windows) |
-| macOS | Written, never run |
+| macOS | Tested on macOS 15 on Intel, with Terminal; other versions and Apple silicon never run |
 
 Tried one of the "never run" ones? Please open an issue and say how it went.
 

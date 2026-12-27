@@ -66,6 +66,8 @@ class Overlay:
         app.ui = self
         if sys.platform != "darwin":
             app.native = self._native
+        else:
+            self.front = mac.front_pid()
         self.windows = []
         self.clock = QElapsedTimer()
         self.timer = QTimer()
@@ -80,6 +82,11 @@ class Overlay:
             window.show()
         self.clock.start()
         self.timer.start(8)
+        if sys.platform == "darwin":
+            if mac.front_pid() != os.getpid():
+                self.front = mac.front_pid()
+            for moment in (100, 500, 1500):
+                QTimer.singleShot(moment, lambda: mac.give_focus_back(self.front))
 
     def hide(self):
         self.timer.stop()
