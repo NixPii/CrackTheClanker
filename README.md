@@ -193,7 +193,8 @@ together. Windows may warn about an unknown publisher, because the programs aren
 choose **More info**, then **Run anyway**.
 
 Tested by really whipping them: Command Prompt, PowerShell, Windows Terminal, WezTerm, Alacritty,
-Git Bash (mintty), ConEmu, Rio and Hyper. Tabby works, too, but sometimes loses the message.
+Git Bash (mintty), ConEmu, Rio, Hyper and Tabby. Type something in Tabby before you whip it: if Ctrl+C
+is the first key it ever gets, it sends it twice, and the message can get lost.
 Other known terminals should work, too. The terminals inside VS Code and other editors are left
 alone; see [AI apps](#ai-apps).
 

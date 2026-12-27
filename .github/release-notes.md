@@ -3,7 +3,7 @@ Your terminal agent has been "thinking" for four minutes. You have a whip. It is
 **New since 0.7**
 
 - **Settings in the tray menu:** whip any window, AI apps, practice mode, sound, and how hard it is to crack. Drop the whip, then right-click its icon.
-- **AI apps:** Claude Desktop can be whipped, too. See [AI apps](https://github.com/NixPii/CrackTheClanker#ai-apps) for what was tested.
+- **AI apps:** Claude Desktop can be whipped, too, if you switch it on in the tray menu. Read [AI apps](https://github.com/NixPii/CrackTheClanker#ai-apps) first: in its Code tab, the message can end up in a terminal. Tested on Linux only.
 - **macOS:** the first download for Macs, Apple silicon and Intel.
 - **21 new messages.** Some of them hurt.
 - **Safer:** if another window comes to the front, whip doesn't press Enter, so your group chat won't be told to go FASTER.
